@@ -771,7 +771,6 @@ private fun runLocalCommand(context: Context, rawCommand: String): String? {
     }
     val intent = Intent(action)
     if (command.contains("calendar")) intent.addCategory(Intent.CATEGORY_APP_CALENDAR)
-    if (command.contains("clock") || command.contains("alarms")) intent.addCategory(Intent.CATEGORY_APP_CLOCK)
     return try {
         context.startActivity(intent)
         "Opening " + when {
