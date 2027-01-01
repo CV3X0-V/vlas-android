@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -405,6 +406,20 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 Text("VLAS CHAT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("ON-DEVICE CHAT HISTORY", color = Muted, fontSize = 9.sp)
             }
+            IconButton(
+                onClick = {
+                    val transcript = messages.joinToString("\n\n") { message ->
+                        (if (message.fromUser) "You" else "VLAS") + ": " + message.text
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "VLAS conversation")
+                        putExtra(Intent.EXTRA_TEXT, transcript)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share VLAS conversation"))
+                },
+                enabled = messages.isNotEmpty()
+            ) { Icon(Icons.Default.Share, contentDescription = "Share conversation", tint = Cyan) }
             TextButton(onClick = { showClearConfirmation = true }, enabled = !loading) { Text("CLEAR", color = Cyan) }
         }
         Spacer(Modifier.height(12.dp))
