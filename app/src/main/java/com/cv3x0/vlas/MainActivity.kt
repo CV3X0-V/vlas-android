@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -318,7 +320,7 @@ private fun StatusLine(label: String, value: String, ready: Boolean) {
     }
 }
 
-private data class ChatMessage(val text: String, val fromUser: Boolean)
+private data class ChatMessage(val text: String, val fromUser: Boolean, val timestamp: Long = System.currentTimeMillis())
 
 @Composable
 private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Unit) {
@@ -330,7 +332,7 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             val saved = JSONArray(preferences.getString(PREF_CHAT_HISTORY, "[]"))
             List(saved.length()) { index ->
                 val item = saved.getJSONObject(index)
-                ChatMessage(item.getString("text"), item.getBoolean("fromUser"))
+                ChatMessage(item.getString("text"), item.getBoolean("fromUser"), item.optLong("timestamp", System.currentTimeMillis()))
             }
         }.getOrDefault(emptyList())
         mutableStateListOf<ChatMessage>().apply {
@@ -347,7 +349,7 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
     LaunchedEffect(messages.toList()) {
         val saved = JSONArray()
         messages.takeLast(100).forEach { item ->
-            saved.put(JSONObject().put("text", item.text).put("fromUser", item.fromUser))
+            saved.put(JSONObject().put("text", item.text).put("fromUser", item.fromUser).put("timestamp", item.timestamp))
         }
         preferences.edit().putString(PREF_CHAT_HISTORY, saved.toString()).apply()
     }
@@ -409,7 +411,7 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             IconButton(
                 onClick = {
                     val transcript = messages.joinToString("\n\n") { message ->
-                        (if (message.fromUser) "You" else "VLAS") + ": " + message.text
+                        (if (message.fromUser) "You" else "VLAS") + " (" + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp)) + "): " + message.text
                     }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -426,7 +428,18 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
         LazyColumn(state = chatListState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(messages) { message ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                    Text(message.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp))
+                    Column(
+                        Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp)
+                    ) {
+                        Text(message.text, color = Color.White, fontSize = 14.sp)
+                        Text(
+                            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp)),
+                            color = Muted,
+                            fontSize = 9.sp,
+                            modifier = Modifier.align(Alignment.End).padding(top = 5.dp)
+                        )
+                    }
                     if (!message.fromUser && message.text.isNotBlank()) {
                         Column {
                             IconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(message.text)) }) {
