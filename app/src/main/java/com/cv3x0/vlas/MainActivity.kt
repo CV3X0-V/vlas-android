@@ -461,12 +461,13 @@ private fun SettingsScreen(
             .border(1.dp, Color(0xFF8298A7), RoundedCornerShape(6.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("API SETUP GUIDE", color = ArcadeCream, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("1. Deploy the backend/ folder to a Node.js host.", color = Color.White, fontSize = 11.sp)
-            Text("2. Add GROQ_API_KEY in the host's Environment Variables / Secrets.", color = Color.White, fontSize = 11.sp)
-            Text("3. Start the backend and copy its HTTPS address.", color = Color.White, fontSize = 11.sp)
-            Text("4. Paste the address below with /chat at the end, then tap TEST BACKEND CONNECTION.", color = Color.White, fontSize = 11.sp)
-            Text("Example: https://your-server.example/chat", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Do not paste your Groq key into this URL or the Android app.", color = ArcadeOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("STEP 1  •  Open render.com and sign in with GitHub.", color = Color.White, fontSize = 11.sp)
+            Text("STEP 2  •  Tap New + → Blueprint. Choose CV3X0-V/vlas-android.", color = Color.White, fontSize = 11.sp)
+            Text("STEP 3  •  Render reads render.yaml and prepares the VLAS backend.", color = Color.White, fontSize = 11.sp)
+            Text("STEP 4  •  When asked for GROQ_API_KEY, paste your Groq key into Render's secret field only.", color = Color.White, fontSize = 11.sp)
+            Text("STEP 5  •  Deploy. Copy the service URL, then add /chat below.", color = Color.White, fontSize = 11.sp)
+            Text("Example: https://vlas-backend.onrender.com/chat", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("The Groq key is NOT your backend URL. Never paste the key into VLAS, GitHub files, or this chat.", color = ArcadeOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Text("Assistant personality", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth()) {
