@@ -74,6 +74,9 @@ private const val PREFS_NAME = "vlas_settings"
 private const val PREF_BACKEND_URL = "backend_chat_url"
 private const val PREF_PERSONALITY = "assistant_personality"
 private const val PREF_CHAT_HISTORY = "chat_history_v1"
+private const val PREF_WIDGET_STATUS = "widget_status"
+private const val PREF_WIDGET_DEVICE = "widget_device"
+private const val PREF_WIDGET_ACTIONS = "widget_actions"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,16 +102,23 @@ private fun VlasApp() {
     val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var backendUrl by remember { mutableStateOf(preferences.getString(PREF_BACKEND_URL, "").orEmpty()) }
     var personality by remember { mutableStateOf(preferences.getString(PREF_PERSONALITY, "balanced") ?: "balanced") }
+    var showStatus by remember { mutableStateOf(preferences.getBoolean(PREF_WIDGET_STATUS, true)) }
+    var showDevice by remember { mutableStateOf(preferences.getBoolean(PREF_WIDGET_DEVICE, true)) }
+    var showActions by remember { mutableStateOf(preferences.getBoolean(PREF_WIDGET_ACTIONS, true)) }
     var screen by remember { mutableStateOf("home") }
     when (screen) {
         "chat" -> ChatScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" })
-        "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, onBack = { screen = "home" }, onSave = { newUrl, newPersonality ->
-            preferences.edit().putString(PREF_BACKEND_URL, newUrl).putString(PREF_PERSONALITY, newPersonality).apply()
+        "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, showStatus = showStatus, showDevice = showDevice, showActions = showActions, onBack = { screen = "home" }, onSave = { newUrl, newPersonality, status, device, actions ->
+            preferences.edit().putString(PREF_BACKEND_URL, newUrl).putString(PREF_PERSONALITY, newPersonality)
+                .putBoolean(PREF_WIDGET_STATUS, status).putBoolean(PREF_WIDGET_DEVICE, device).putBoolean(PREF_WIDGET_ACTIONS, actions).apply()
             backendUrl = newUrl
             personality = newPersonality
+            showStatus = status
+            showDevice = device
+            showActions = actions
             screen = "home"
         })
-        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, backendConfigured = backendUrl.isNotBlank())
+        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
     }
 }
 
@@ -128,7 +138,7 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 }
 
 @Composable
-private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backendConfigured: Boolean) {
+private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
     LaunchedEffect(context) {
@@ -164,7 +174,7 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
         Spacer(Modifier.height(7.dp))
         Text("Your personal AI interface.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(22.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
+        if (showStatus) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
             Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
             StatusLine("Interface", "READY", true)
@@ -174,14 +184,14 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
             StatusLine("Connectivity", deviceStatus.network, deviceStatus.network == "ONLINE")
         }
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp)) {
+        if (showDevice) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp)) {
             Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(8.dp))
             Text(deviceStatus.device, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text("ANDROID API ${Build.VERSION.SDK_INT}", color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)) {
+        if (showActions) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)) {
             Text("QUICK ACTIONS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,6 +202,12 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickActionButton("BATTERY", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }
                 QuickActionButton("ANDROID SETTINGS", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_SETTINGS) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionButton("CAMERA", Modifier.weight(1f)) { openAppIntent(context, "android.media.action.IMAGE_CAPTURE") }
+                QuickActionButton("CALENDAR", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.MAIN", "android.intent.category.APP_CALENDAR") }
+                QuickActionButton("CLOCK", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.SHOW_ALARMS") }
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -215,10 +231,28 @@ private fun openSystemSettings(context: Context, action: String) {
     runCatching { context.startActivity(Intent(action)) }
 }
 
+private fun openAppIntent(context: Context, action: String, category: String? = null) {
+    runCatching {
+        val intent = Intent(action).apply { if (category != null) addCategory(category) }
+        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
+    }
+}
+
 @Composable
-private fun SettingsScreen(initialUrl: String, initialPersonality: String, onBack: () -> Unit, onSave: (String, String) -> Unit) {
+private fun SettingsScreen(
+    initialUrl: String,
+    initialPersonality: String,
+    showStatus: Boolean,
+    showDevice: Boolean,
+    showActions: Boolean,
+    onBack: () -> Unit,
+    onSave: (String, String, Boolean, Boolean, Boolean) -> Unit
+) {
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
     var personality by remember(initialPersonality) { mutableStateOf(initialPersonality) }
+    var statusWidget by remember(showStatus) { mutableStateOf(showStatus) }
+    var deviceWidget by remember(showDevice) { mutableStateOf(showDevice) }
+    var actionsWidget by remember(showActions) { mutableStateOf(showActions) }
     var personalityMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -240,12 +274,27 @@ private fun SettingsScreen(initialUrl: String, initialPersonality: String, onBac
             }
         }
         Text("Balanced is the default. Study mode explains concepts step by step.", color = Muted, fontSize = 11.sp)
+        Text("Dashboard widgets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = statusWidget, onCheckedChange = { statusWidget = it }, colors = CheckboxDefaults.colors(checkedColor = Cyan))
+                Text("System status panel", color = Color.White, fontSize = 13.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = deviceWidget, onCheckedChange = { deviceWidget = it }, colors = CheckboxDefaults.colors(checkedColor = Cyan))
+                Text("Device information panel", color = Color.White, fontSize = 13.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = actionsWidget, onCheckedChange = { actionsWidget = it }, colors = CheckboxDefaults.colors(checkedColor = Cyan))
+                Text("Quick actions and app launcher", color = Color.White, fontSize = 13.sp)
+            }
+        }
         OutlinedTextField(value = url, onValueChange = { url = it.trim(); error = null }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Backend chat URL") }, placeholder = { Text("https://your-service.example/chat") }, singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                 focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted))
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
-        Button(onClick = { if (isValidBackendUrl(url)) onSave(url, personality) else error = "Enter a valid HTTPS URL ending in /chat." },
+        Button(onClick = { if (isValidBackendUrl(url)) onSave(url, personality, statusWidget, deviceWidget, actionsWidget) else error = "Enter a valid HTTPS URL ending in /chat." },
             modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
             Text("SAVE CONNECTION", fontWeight = FontWeight.Bold)
         }
