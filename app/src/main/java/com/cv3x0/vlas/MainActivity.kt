@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.os.Build
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import java.net.URI
 import androidx.activity.ComponentActivity
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -319,6 +321,7 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 @Composable
 private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     val messages = remember {
         val restored = runCatching {
@@ -408,14 +411,34 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                     Text(message.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp))
                     if (!message.fromUser && message.text.isNotBlank()) {
-                        IconButton(
-                            enabled = ttsReady,
-                            onClick = { textToSpeech.speak(message.text, TextToSpeech.QUEUE_FLUSH, null, "vlas-${message.hashCode()}") }
-                        ) { Icon(Icons.Default.VolumeUp, contentDescription = "Speak response", tint = if (ttsReady) Cyan else Muted) }
+                        Column {
+                            IconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(message.text)) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy response", tint = Cyan)
+                            }
+                            IconButton(
+                                enabled = ttsReady,
+                                onClick = { textToSpeech.speak(message.text, TextToSpeech.QUEUE_FLUSH, null, "vlas-${message.hashCode()}") }
+                            ) { Icon(Icons.Default.VolumeUp, contentDescription = "Speak response", tint = if (ttsReady) Cyan else Muted) }
+                        }
                     }
                 }
             }
             if (loading) item { Text("VLAS is thinking…", color = Cyan, fontSize = 12.sp) }
+        }
+        if (messages.size <= 2) {
+            Text("QUICK PROMPTS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Explain a topic", "Help me make a plan", "Brainstorm ideas", "Summarize this").forEach { suggestion ->
+                    TextButton(onClick = {
+                        input = when (suggestion) {
+                            "Explain a topic" -> "Explain this topic step by step: "
+                            "Help me make a plan" -> "Help me make a practical plan for: "
+                            "Brainstorm ideas" -> "Brainstorm ideas for: "
+                            else -> "Summarize this clearly: "
+                        }
+                    }) { Text(suggestion, color = Cyan, fontSize = 11.sp) }
+                }
+            }
         }
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
