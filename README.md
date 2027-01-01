@@ -12,7 +12,7 @@
 - [x] Node.js backend that proxies requests to Groq
 - [x] API key kept server-side in environment variables
 - [ ] Speech recognition and text-to-speech
-- [ ] User-configurable backend URL / settings screen
+- [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
 - [ ] Android build verification and release packaging
 
 ## Architecture
@@ -40,7 +40,7 @@ For deployment, configure `GROQ_API_KEY` as a secret environment variable in you
 
 ## Connect Android to the backend
 
-In `app/src/main/java/com/cv3x0/vlas/MainActivity.kt`, set `BACKEND_CHAT_URL` to your backend's HTTPS URL ending in `/chat`. Do not use a real API key in Android code. For local device testing, the Android emulator can reach the host machine through `10.0.2.2`; a physical phone needs a reachable LAN address and a development-only cleartext configuration or, preferably, HTTPS.
+Open VLAS, tap the Settings gear, and enter your deployed backend HTTPS URL ending in `/chat`. The URL is saved on the device and validated before use. Do not enter or store a provider API key in the Android app. For local device testing, the Android emulator can reach the host machine through `10.0.2.2`; a physical phone needs a reachable LAN address and a development-only cleartext configuration or, preferably, HTTPS.
 
 ## Build Android app
 
@@ -61,4 +61,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI and backend are implemented as a foundation; deployment, Android build verification, and voice features remain.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment and voice features remain.
