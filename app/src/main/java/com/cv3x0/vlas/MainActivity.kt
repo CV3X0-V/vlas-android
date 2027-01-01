@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,6 +86,7 @@ private const val PREF_WIDGET_DEVICE = "widget_device"
 private const val PREF_WIDGET_ACTIONS = "widget_actions"
 private const val PREF_LAST_HEALTH_SUCCESS = "last_health_success"
 private const val PREF_ACTIVITY_LOG = "activity_log_v1"
+private const val PREF_NOTIFICATIONS = "notifications_v1"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,6 +119,7 @@ private fun VlasApp() {
     when (screen) {
         "chat" -> ChatScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" })
         "activity" -> ActivityLogScreen(onBack = { screen = "home" })
+        "notifications" -> NotificationCenterScreen(onBack = { screen = "home" })
         "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, showStatus = showStatus, showDevice = showDevice, showActions = showActions, onBack = { screen = "home" }, onSave = { newUrl, newPersonality, status, device, actions ->
             preferences.edit().putString(PREF_BACKEND_URL, newUrl).putString(PREF_PERSONALITY, newPersonality)
                 .putBoolean(PREF_WIDGET_STATUS, status).putBoolean(PREF_WIDGET_DEVICE, device).putBoolean(PREF_WIDGET_ACTIONS, actions).apply()
@@ -127,11 +130,25 @@ private fun VlasApp() {
             showActions = actions
             screen = "home"
         })
-        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, onOpenActivity = { screen = "activity" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
+        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, onOpenActivity = { screen = "activity" }, onOpenNotifications = { screen = "notifications" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
     }
 }
 
+private fun appendNotification(context: Context, title: String, detail: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val old = runCatching { JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]")) }.getOrDefault(JSONArray())
+    val updated = JSONArray().put(JSONObject().put("time", System.currentTimeMillis()).put("title", title.take(60)).put("detail", detail.take(180)).put("read", false))
+    for (i in 0 until minOf(old.length(), 49)) updated.put(old.getJSONObject(i))
+    prefs.edit().putString(PREF_NOTIFICATIONS, updated.toString()).apply()
+}
+
 private fun appendActivityLog(context: Context, event: String) {
+    when {
+        event.contains("failed", ignoreCase = true) -> appendNotification(context, "Connection or chat issue", event)
+        event.contains("connection lost", ignoreCase = true) -> appendNotification(context, "Network disconnected", event)
+        event.contains("connection restored", ignoreCase = true) -> appendNotification(context, "Network restored", event)
+        event.contains("health check: connected", ignoreCase = true) -> appendNotification(context, "Backend connected", event)
+    }
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val old = runCatching { JSONArray(prefs.getString(PREF_ACTIVITY_LOG, "[]")) }.getOrDefault(JSONArray())
     val updated = JSONArray().put(JSONObject().put("time", System.currentTimeMillis()).put("event", event.take(180)))
@@ -242,7 +259,7 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 }
 
 @Composable
-private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
+private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, onOpenNotifications: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
     LaunchedEffect(context) {
