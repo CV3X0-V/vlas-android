@@ -67,7 +67,18 @@ Requirements: Node.js 20 or newer.
 4. Start the server with `npm start`.
 5. Check `GET /health`; the service should return `{"status":"ok","service":"vlas-backend"}`.
 
-For deployment, configure `GROQ_API_KEY` as a secret environment variable in your hosting provider. Do not commit `.env`. Use HTTPS in production. Add authentication and rate limiting before exposing the endpoint publicly.
+### Deploy with Render (Blueprint)
+
+This repository includes `render.yaml`, so Render can configure the backend automatically:
+
+1. Open [Render](https://render.com/) and sign in with GitHub.
+2. In the Render dashboard, choose **New + → Blueprint**.
+3. Select the `CV3X0-V/vlas-android` repository and deploy the Blueprint.
+4. When Render asks for `GROQ_API_KEY`, enter the Groq key in Render's environment-variable prompt. This value is a secret; do not put it in GitHub, the Android app, or chat.
+5. Wait for the service to finish deploying. Open its `/health` URL and confirm it returns a JSON status of `ok`.
+6. Copy the service's HTTPS address and add `/chat` in VLAS Settings.
+
+The free Render web service can spin down after 15 minutes without traffic, so its first request after inactivity may take a little time to wake up. See the [Render deployment guide](https://render.com/docs/your-first-deploy) and [environment-variable guide](https://render.com/docs/configure-environment-variables).
 
 ## Connect Android to the backend
 
