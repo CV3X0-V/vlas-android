@@ -84,6 +84,7 @@ private const val PREF_WIDGET_STATUS = "widget_status"
 private const val PREF_WIDGET_DEVICE = "widget_device"
 private const val PREF_WIDGET_ACTIONS = "widget_actions"
 private const val PREF_LAST_HEALTH_SUCCESS = "last_health_success"
+private const val PREF_ACTIVITY_LOG = "activity_log_v1"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +116,7 @@ private fun VlasApp() {
     var screen by remember { mutableStateOf("home") }
     when (screen) {
         "chat" -> ChatScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" })
+        "activity" -> ActivityLogScreen(onBack = { screen = "home" })
         "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, showStatus = showStatus, showDevice = showDevice, showActions = showActions, onBack = { screen = "home" }, onSave = { newUrl, newPersonality, status, device, actions ->
             preferences.edit().putString(PREF_BACKEND_URL, newUrl).putString(PREF_PERSONALITY, newPersonality)
                 .putBoolean(PREF_WIDGET_STATUS, status).putBoolean(PREF_WIDGET_DEVICE, device).putBoolean(PREF_WIDGET_ACTIONS, actions).apply()
@@ -125,7 +127,48 @@ private fun VlasApp() {
             showActions = actions
             screen = "home"
         })
-        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
+        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, onOpenActivity = { screen = "activity" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
+    }
+}
+
+private fun appendActivityLog(context: Context, event: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val old = runCatching { JSONArray(prefs.getString(PREF_ACTIVITY_LOG, "[]")) }.getOrDefault(JSONArray())
+    val updated = JSONArray().put(JSONObject().put("time", System.currentTimeMillis()).put("event", event.take(180)))
+    for (i in 0 until minOf(old.length(), 99)) updated.put(old.getJSONObject(i))
+    prefs.edit().putString(PREF_ACTIVITY_LOG, updated.toString()).apply()
+}
+
+@Composable
+private fun ActivityLogScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var revision by remember { mutableIntStateOf(0) }
+    val entries = remember(revision) {
+        runCatching {
+            val data = JSONArray(prefs.getString(PREF_ACTIVITY_LOG, "[]"))
+            List(data.length()) { i -> data.getJSONObject(i).optLong("time") to data.getJSONObject(i).optString("event") }
+        }.getOrDefault(emptyList())
+    }
+    Column(Modifier.fillMaxSize().background(Night).padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
+                Text("SYSTEM ACTIVITY LOG", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+            TextButton(onClick = { prefs.edit().remove(PREF_ACTIVITY_LOG).apply(); revision++ }, enabled = entries.isNotEmpty()) { Text("CLEAR", color = Cyan) }
+        }
+        Text("Recent events stored locally (up to 100).", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        if (entries.isEmpty()) Text("No activity recorded yet.", color = Muted, fontSize = 13.sp)
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(entries) { entry ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(12.dp)) {
+                    Text(entry.second, color = Color.White, fontSize = 13.sp)
+                    Text(SimpleDateFormat("MMM d, yyyy HH:mm:ss", Locale.getDefault()).format(Date(entry.first)), color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
     }
 }
 
@@ -145,7 +188,7 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 }
 
 @Composable
-private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
+private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
     LaunchedEffect(context) {
@@ -166,7 +209,10 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
                 Text("VLAS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Text("VIRTUAL LOGIC ASSISTANT SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
-            IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onOpenActivity) { Text("ACTIVITY", color = Cyan, fontSize = 10.sp) }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
+            }
         }
         Spacer(Modifier.height(28.dp))
         Text("SYSTEM INITIALIZED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -323,10 +369,12 @@ private fun SettingsScreen(
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { checkBackendHealth(url) }
                         result.onSuccess {
+                            appendActivityLog(context, "Backend health check: connected")
                             lastSuccessfulHealthCheck = System.currentTimeMillis()
                             preferences.edit().putLong(PREF_LAST_HEALTH_SUCCESS, lastSuccessfulHealthCheck).apply()
                             connectionStatus = "CONNECTED — $it"
                         }.onFailure {
+                            appendActivityLog(context, "Backend health check failed")
                             connectionStatus = "CONNECTION FAILED — ${it.message ?: "Check URL and server."}"
                         }
                         checkingConnection = false
@@ -589,8 +637,13 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                         loading = true
                         scope.launch {
                             val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
-                            result.onSuccess { messages.add(ChatMessage(it, false)) }
-                                .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
+                            result.onSuccess {
+                                appendActivityLog(context, "Chat retry succeeded")
+                                messages.add(ChatMessage(it, false))
+                            }.onFailure {
+                                appendActivityLog(context, "Chat retry failed")
+                                error = it.message ?: "Unable to reach VLAS backend."
+                            }
                             loading = false
                         }
                     }) { Text("RETRY", color = Cyan, fontWeight = FontWeight.Bold) }
@@ -640,8 +693,13 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 loading = true
                 scope.launch {
                     val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
-                    result.onSuccess { messages.add(ChatMessage(it, false)) }
-                        .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
+                    result.onSuccess {
+                        appendActivityLog(context, "Chat response received")
+                        messages.add(ChatMessage(it, false))
+                    }.onFailure {
+                        appendActivityLog(context, "Chat request failed")
+                        error = it.message ?: "Unable to reach VLAS backend."
+                    }
                     loading = false
                 }
             }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Cyan) }
