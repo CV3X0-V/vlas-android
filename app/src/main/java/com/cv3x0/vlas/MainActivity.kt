@@ -83,6 +83,7 @@ private const val PREF_CHAT_HISTORY = "chat_history_v1"
 private const val PREF_WIDGET_STATUS = "widget_status"
 private const val PREF_WIDGET_DEVICE = "widget_device"
 private const val PREF_WIDGET_ACTIONS = "widget_actions"
+private const val PREF_LAST_HEALTH_SUCCESS = "last_health_success"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -254,6 +255,8 @@ private fun SettingsScreen(
     onBack: () -> Unit,
     onSave: (String, String, Boolean, Boolean, Boolean) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
     var personality by remember(initialPersonality) { mutableStateOf(initialPersonality) }
     var statusWidget by remember(showStatus) { mutableStateOf(showStatus) }
@@ -263,7 +266,15 @@ private fun SettingsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var connectionStatus by remember { mutableStateOf<String?>(null) }
     var checkingConnection by remember { mutableStateOf(false) }
+    var lastSuccessfulHealthCheck by remember { mutableLongStateOf(preferences.getLong(PREF_LAST_HEALTH_SUCCESS, 0L)) }
+    var networkOnline by remember { mutableStateOf(readDeviceStatus(context).network == "ONLINE") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(context) {
+        while (true) {
+            networkOnline = readDeviceStatus(context).network == "ONLINE"
+            delay(5000)
+        }
+    }
     Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
@@ -311,7 +322,13 @@ private fun SettingsScreen(
                     connectionStatus = "Checking backend…"
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { checkBackendHealth(url) }
-                        connectionStatus = result.fold({ "CONNECTED — $it" }, { "CONNECTION FAILED — ${it.message ?: "Check URL and server."}" })
+                        result.onSuccess {
+                            lastSuccessfulHealthCheck = System.currentTimeMillis()
+                            preferences.edit().putLong(PREF_LAST_HEALTH_SUCCESS, lastSuccessfulHealthCheck).apply()
+                            connectionStatus = "CONNECTED — $it"
+                        }.onFailure {
+                            connectionStatus = "CONNECTION FAILED — ${it.message ?: "Check URL and server."}"
+                        }
                         checkingConnection = false
                     }
                 }
@@ -319,8 +336,32 @@ private fun SettingsScreen(
             enabled = !checkingConnection,
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) { Text(if (checkingConnection) "CHECKING…" else "TEST BACKEND CONNECTION", color = Cyan, fontWeight = FontWeight.Bold) }
-        connectionStatus?.let { status ->
-            Text(status, color = if (status.startsWith("CONNECTED")) Cyan else Color(0xFFFF8A80), fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
+                .border(1.dp, Color(0xFF1B3854), RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("CONNECTION DIAGNOSTICS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            StatusLine("Device network", if (networkOnline) "ONLINE" else "OFFLINE", networkOnline)
+            StatusLine(
+                "Backend test",
+                when {
+                    checkingConnection -> "CHECKING"
+                    connectionStatus?.startsWith("CONNECTED") == true -> "AVAILABLE"
+                    connectionStatus?.startsWith("CONNECTION FAILED") == true -> "UNAVAILABLE"
+                    else -> "NOT TESTED"
+                },
+                connectionStatus?.startsWith("CONNECTED") == true
+            )
+            Text(
+                if (lastSuccessfulHealthCheck > 0L) "Last successful health check: " +
+                    SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(lastSuccessfulHealthCheck))
+                else "Last successful health check: Not recorded yet",
+                color = Muted, fontSize = 11.sp
+            )
+            connectionStatus?.let { status ->
+                Text(status, color = if (status.startsWith("CONNECTED")) Cyan else Color(0xFFFF8A80), fontSize = 11.sp)
+            }
         }
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
         Button(onClick = { if (isValidBackendUrl(url)) onSave(url, personality, statusWidget, deviceWidget, actionsWidget) else error = "Enter a valid HTTPS URL ending in /chat." },
