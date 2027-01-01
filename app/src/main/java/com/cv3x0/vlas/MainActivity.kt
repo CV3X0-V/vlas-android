@@ -573,8 +573,13 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
     val chatListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(context) {
+        var previousNetworkState = networkOnline
         while (true) {
             networkOnline = readDeviceStatus(context).network == "ONLINE"
+            if (networkOnline != previousNetworkState) {
+                appendActivityLog(context, if (networkOnline) "Network connection restored" else "Network connection lost")
+                previousNetworkState = networkOnline
+            }
             delay(5000)
         }
     }
