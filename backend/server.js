@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "16kb" }));
+app.use(express.json({ limit: "64kb" }));
 
 const apiKey = process.env.GROQ_API_KEY;
 const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
@@ -23,9 +23,21 @@ app.get("/health", (_req, res) => {
 
 app.post("/chat", chatLimiter, async (req, res) => {
   if (!apiKey) return res.status(503).json({ error: "Backend AI credentials are not configured." });
-  const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
-  if (!message || message.length > 4000) {
-    return res.status(400).json({ error: "message must contain 1 to 4000 characters." });
+  const incoming = req.body?.messages;
+  if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 20) {
+    return res.status(400).json({ error: "messages must be an array containing 1 to 20 messages." });
+  }
+  const messages = [];
+  for (const item of incoming) {
+    const role = item?.role;
+    const content = typeof item?.content === "string" ? item.content.trim() : "";
+    if (!["user", "assistant"].includes(role) || !content || content.length > 4000) {
+      return res.status(400).json({ error: "Each message must have a valid role and 1 to 4000 characters." });
+    }
+    messages.push({ role, content });
+  }
+  if (messages[messages.length - 1].role !== "user") {
+    return res.status(400).json({ error: "The final message must be from the user." });
   }
 
   try {
@@ -39,7 +51,7 @@ app.post("/chat", chatLimiter, async (req, res) => {
         model,
         messages: [
           { role: "system", content: "You are VLAS, a helpful, precise Android AI assistant. Be clear, safe, and concise." },
-          { role: "user", content: message }
+          ...messages
         ],
         temperature: 0.7,
         max_tokens: 900
