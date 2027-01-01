@@ -26,6 +26,8 @@
 - [x] Quick links to Android Wi-Fi, Bluetooth, battery, and general settings
 - [x] App launcher shortcuts for camera, calendar, and clock (when available)
 - [x] Customizable dashboard widgets with locally saved visibility preferences
+- [x] Chat quick-prompt suggestions for explanations, planning, brainstorming, and summaries
+- [x] One-tap copy action for assistant responses
 - [ ] Physical-device testing and release packaging
 
 ## Architecture
