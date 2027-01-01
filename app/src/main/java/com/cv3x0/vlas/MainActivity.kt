@@ -564,13 +564,46 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
+    var isSpeaking by remember { mutableStateOf(false) }
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     val speech = remember(context) {
-        TextToSpeech(context) { result -> ttsReady = result == TextToSpeech.SUCCESS }
+        TextToSpeech(context) { result ->
+            mainHandler.post {
+                ttsReady = result == TextToSpeech.SUCCESS
+                if (result != TextToSpeech.SUCCESS) {
+                    status = "VOICE OUTPUT UNAVAILABLE"
+                    error = "Text-to-speech could not initialize. You can still read VLAS replies."
+                }
+            }
+        }
     }
     DisposableEffect(speech) {
-        onDispose { speech.stop(); speech.shutdown() }
+        speech.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                mainHandler.post { isSpeaking = true; status = "SPEAKING" }
+            }
+            override fun onDone(utteranceId: String?) {
+                mainHandler.post { isSpeaking = false; status = "RESPONSE COMPLETE" }
+            }
+            @Deprecated("Deprecated in Android API")
+            override fun onError(utteranceId: String?) {
+                mainHandler.post {
+                    isSpeaking = false
+                    status = "SPEECH ERROR"
+                    error = "VLAS could not finish speaking this response."
+                }
+            }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                onError(utteranceId)
+            }
+        })
+        onDispose {
+            speech.stop()
+            speech.shutdown()
+        }
     }
     LaunchedEffect(ttsReady) { if (ttsReady) speech.language = Locale.getDefault() }
+
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) {
@@ -580,7 +613,9 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
         } else if (result.resultCode == android.app.Activity.RESULT_OK) {
             error = "No speech was recognized. Please try again."
             status = "STANDBY"
-        } else status = "STANDBY"
+        } else {
+            status = "STANDBY"
+        }
     }
     val startListening: () -> Unit = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -588,11 +623,12 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to VLAS")
         }
+        error = null
         status = "LISTENING"
         try { speechLauncher.launch(intent) }
         catch (_: android.content.ActivityNotFoundException) {
             status = "UNAVAILABLE"
-            error = "No speech recognition service is available on this device."
+            error = "No speech recognition service is available on this device. You can type in VLAS Chat."
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -623,7 +659,16 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
                 Spacer(Modifier.height(20.dp))
                 Text(status, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("VLAS is listening only when you tap the microphone.", color = Muted, fontSize = 11.sp)
+                Text(
+                    when (status) {
+                        "LISTENING" -> "Speak clearly. VLAS is waiting for your words."
+                        "PROCESSING" -> "Your command was received. VLAS is preparing a reply."
+                        "SPEAKING" -> "VLAS is reading the response aloud."
+                        "RESPONSE COMPLETE" -> "The spoken response has finished."
+                        else -> "VLAS listens only after you tap the microphone."
+                    },
+                    color = Muted, fontSize = 11.sp
+                )
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
@@ -641,7 +686,7 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
         Button(onClick = {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
             else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }, modifier = Modifier.fillMaxWidth().height(56.dp), enabled = !loading,
+        }, modifier = Modifier.fillMaxWidth().height(56.dp), enabled = !loading && !isSpeaking,
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4)), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -652,6 +697,8 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
             OutlinedButton(onClick = {
                 val prompt = transcript.trim()
                 if (prompt.isNotBlank() && !loading) {
+                    speech.stop()
+                    isSpeaking = false
                     loading = true
                     error = null
                     status = "PROCESSING"
@@ -675,11 +722,24 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
                 Text(if (loading) "PROCESSING…" else "SEND TO VLAS")
             }
             OutlinedButton(onClick = {
-                if (ttsReady && response.isNotBlank()) speech.speak(response, TextToSpeech.QUEUE_FLUSH, null, "vlas-voice-response")
-            }, modifier = Modifier.weight(1f).height(50.dp), enabled = ttsReady && response.isNotBlank()) {
+                if (ttsReady && response.isNotBlank()) {
+                    error = null
+                    status = "QUEUED TO SPEAK"
+                    speech.speak(response, TextToSpeech.QUEUE_FLUSH, null, "vlas-voice-response")
+                }
+            }, modifier = Modifier.weight(1f).height(50.dp), enabled = ttsReady && response.isNotBlank() && !loading) {
                 Icon(Icons.Default.VolumeUp, contentDescription = "Speak response")
                 Spacer(Modifier.width(5.dp))
                 Text("SPEAK")
+            }
+        }
+        if (isSpeaking) {
+            OutlinedButton(onClick = {
+                speech.stop()
+                isSpeaking = false
+                status = "SPEECH STOPPED"
+            }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("STOP SPEAKING")
             }
         }
         TextButton(onClick = onOpenChat, modifier = Modifier.align(Alignment.CenterHorizontally)) {
