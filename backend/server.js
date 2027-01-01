@@ -1,4 +1,5 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 
 const app = express();
 app.disable("x-powered-by");
@@ -8,11 +9,19 @@ const apiKey = process.env.GROQ_API_KEY;
 const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 const port = Number(process.env.PORT || 8787);
 
+const chatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please wait a minute and try again." }
+});
+
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", service: "vlas-backend" });
 });
 
-app.post("/chat", async (req, res) => {
+app.post("/chat", chatLimiter, async (req, res) => {
   if (!apiKey) return res.status(503).json({ error: "Backend AI credentials are not configured." });
   const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
   if (!message || message.length > 4000) {
