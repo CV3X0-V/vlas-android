@@ -140,6 +140,60 @@ private fun appendActivityLog(context: Context, event: String) {
 }
 
 @Composable
+private fun NotificationCenterScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var revision by remember { mutableIntStateOf(0) }
+    val notifications = remember(revision) {
+        runCatching {
+            val data = JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]"))
+            List(data.length()) { i ->
+                val item = data.getJSONObject(i)
+                JSONObject().put("time", item.optLong("time")).put("title", item.optString("title"))
+                    .put("detail", item.optString("detail")).put("read", item.optBoolean("read", false))
+            }
+        }.getOrDefault(emptyList())
+    }
+    Column(Modifier.fillMaxSize().background(Night).padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
+                Text("NOTIFICATION CENTER", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+            TextButton(onClick = {
+                val data = JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]"))
+                for (i in 0 until data.length()) data.getJSONObject(i).put("read", true)
+                prefs.edit().putString(PREF_NOTIFICATIONS, data.toString()).apply()
+                revision++
+            }, enabled = notifications.any { !it.optBoolean("read", false) }) { Text("READ ALL", color = Cyan) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Important VLAS system events", color = Muted, fontSize = 11.sp)
+            TextButton(onClick = { prefs.edit().remove(PREF_NOTIFICATIONS).apply(); revision++ }, enabled = notifications.isNotEmpty()) {
+                Text("CLEAR ALL", color = Color(0xFFFF8A80), fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (notifications.isEmpty()) Text("You are all caught up. Important system events will appear here.", color = Muted, fontSize = 13.sp)
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(notifications) { item ->
+                val unread = !item.optBoolean("read", false)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Panel)
+                    .border(1.dp, if (unread) Cyan.copy(alpha = .35f) else Color(0xFF1B3854), RoundedCornerShape(13.dp)).padding(13.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.optString("title"), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        if (unread) Text("NEW", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(item.optString("detail"), color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(SimpleDateFormat("MMM d, yyyy HH:mm:ss", Locale.getDefault()).format(Date(item.optLong("time"))), color = Muted, fontSize = 9.sp)
+                }
+            }
+        }
+    }
+}
+@Composable
 private fun ActivityLogScreen(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
@@ -211,6 +265,25 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpen
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onOpenActivity) { Text("ACTIVITY", color = Cyan, fontSize = 10.sp) }
+                val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+                var unreadCount by remember { mutableIntStateOf(0) }
+                LaunchedEffect(context) {
+                    while (true) {
+                        val data = runCatching { JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]")) }.getOrDefault(JSONArray())
+                        unreadCount = (0 until data.length()).count { !data.getJSONObject(it).optBoolean("read", false) }
+                        delay(3000)
+                    }
+                }
+                IconButton(onClick = onOpenNotifications) {
+                    Box {
+                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = if (unreadCount > 0) Cyan else Muted)
+                        if (unreadCount > 0) {
+                            Box(Modifier.align(Alignment.TopEnd).size(15.dp).clip(CircleShape).background(Color(0xFFE35D6A)), contentAlignment = Alignment.Center) {
+                                Text(if (unreadCount > 9) "9+" else unreadCount.toString(), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
             }
         }
