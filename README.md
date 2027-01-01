@@ -18,6 +18,9 @@
 - [x] Clear conversation control
 - [x] Configurable assistant personality (Balanced, Concise, Detailed, Study mode)
 - [x] Server-side personality prompts with a safe Balanced fallback
+- [x] Conversation-aware prompts that use supplied recent chat history
+- [x] Context budget that retains the newest messages when history is too long
+- [x] Clarification guidance for missing context and age-appropriate response guidance
 - [ ] Android build verification and release packaging
 
 ## Architecture
@@ -56,7 +59,8 @@ Open the repository in Android Studio, use JDK 17, allow Gradle sync, then run t
 - Keep `GROQ_API_KEY` only in backend environment secrets.
 - Never commit `.env`, keys, or provider credentials.
 - Use HTTPS, authentication, request limits, and rate limiting before public deployment.
-- The backend validates message length and avoids returning provider error details to clients.
+- The backend validates message length, caps retained conversation context at 24,000 characters, and avoids returning provider error details to clients.
+- Conversation continuity is limited to the recent messages sent by the Android app; it is not cross-device or account-level memory.
 
 ## Repository structure
 
