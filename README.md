@@ -14,6 +14,8 @@
 - [x] Speech-to-text input with runtime microphone permission
 - [x] Text-to-speech playback for assistant replies
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
+- [x] Persistent on-device chat history (last 100 messages)
+- [x] Clear conversation control
 - [ ] Android build verification and release packaging
 
 ## Architecture
@@ -62,4 +64,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. Chat history is stored locally on the device (up to 100 messages) and can be cleared from the chat screen.
