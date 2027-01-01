@@ -40,6 +40,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 private val Night = Color(0xFF050B16)
@@ -171,7 +172,7 @@ private fun ChatScreen(onBack: () -> Unit) {
                 messages.add(ChatMessage(prompt, true))
                 loading = true
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) { sendToBackend(prompt) }
+                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList()) }
                     result.onSuccess { messages.add(ChatMessage(it, false)) }
                         .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
                     loading = false
@@ -182,7 +183,7 @@ private fun ChatScreen(onBack: () -> Unit) {
     }
 }
 
-private fun sendToBackend(prompt: String): Result<String> = runCatching {
+private fun sendToBackend(history: List<ChatMessage>): Result<String> = runCatching {
     require(!BACKEND_CHAT_URL.contains("YOUR_BACKEND_HOST")) {
         "Set BACKEND_CHAT_URL in MainActivity.kt to your deployed HTTPS backend URL."
     }
@@ -190,7 +191,7 @@ private fun sendToBackend(prompt: String): Result<String> = runCatching {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
-    val json = JSONObject().put("message", prompt).toString()
+    val conversation = JSONArray()\n    history.takeLast(20).forEach { item ->\n        conversation.put(JSONObject().put("role", if (item.fromUser) "user" else "assistant").put("content", item.text))\n    }\n    val json = JSONObject().put("messages", conversation).toString()
     val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
     val request = Request.Builder().url(BACKEND_CHAT_URL).post(body).build()
     client.newCall(request).execute().use { response ->
