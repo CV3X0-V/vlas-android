@@ -261,7 +261,10 @@ private fun SettingsScreen(
     var actionsWidget by remember(showActions) { mutableStateOf(showActions) }
     var personalityMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    var connectionStatus by remember { mutableStateOf<String?>(null) }
+    var checkingConnection by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
             Text("VLAS SETTINGS", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -295,10 +298,30 @@ private fun SettingsScreen(
                 Text("Quick actions and app launcher", color = Color.White, fontSize = 13.sp)
             }
         }
-        OutlinedTextField(value = url, onValueChange = { url = it.trim(); error = null }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = url, onValueChange = { url = it.trim(); error = null; connectionStatus = null }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Backend chat URL") }, placeholder = { Text("https://your-service.example/chat") }, singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                 focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted))
+        OutlinedButton(
+            onClick = {
+                if (!isValidBackendUrl(url)) {
+                    connectionStatus = "Enter a valid HTTPS /chat URL first."
+                } else {
+                    checkingConnection = true
+                    connectionStatus = "Checking backend…"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { checkBackendHealth(url) }
+                        connectionStatus = result.fold({ "CONNECTED — $it" }, { "CONNECTION FAILED — ${it.message ?: "Check URL and server."}" })
+                        checkingConnection = false
+                    }
+                }
+            },
+            enabled = !checkingConnection,
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) { Text(if (checkingConnection) "CHECKING…" else "TEST BACKEND CONNECTION", color = Cyan, fontWeight = FontWeight.Bold) }
+        connectionStatus?.let { status ->
+            Text(status, color = if (status.startsWith("CONNECTED")) Cyan else Color(0xFFFF8A80), fontSize = 12.sp)
+        }
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
         Button(onClick = { if (isValidBackendUrl(url)) onSave(url, personality, statusWidget, deviceWidget, actionsWidget) else error = "Enter a valid HTTPS URL ending in /chat." },
             modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
@@ -311,6 +334,29 @@ private fun isValidBackendUrl(value: String): Boolean = runCatching {
     val uri = URI(value)
     uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.path.orEmpty().endsWith("/chat")
 }.getOrDefault(false)
+
+private fun checkBackendHealth(chatUrl: String): Result<String> = runCatching {
+    val chatUri = URI(chatUrl)
+    val healthUrl = URI(
+        chatUri.scheme, chatUri.userInfo, chatUri.host, chatUri.port,
+        chatUri.path.removeSuffix("/chat") + "/health", null, null
+    ).toString()
+    val client = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .build()
+    val request = Request.Builder().url(healthUrl).get().build()
+    client.newCall(request).execute().use { response ->
+        val body = response.body?.string().orEmpty()
+        check(response.isSuccessful) { "HTTP ${response.code}" }
+        val json = JSONObject(body)
+        check(json.optString("status") == "ok" && json.optString("service") == "vlas-backend") {
+            "Unexpected health response."
+        }
+        "VLAS backend is responding."
+    }
+}
 
 @Composable
 private fun StatusLine(label: String, value: String, ready: Boolean) {
