@@ -10,31 +10,19 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,19 +32,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 private val Night = Color(0xFF050B16)
 private val Panel = Color(0xFF0C1728)
 private val Cyan = Color(0xFF39D9FF)
 private val Muted = Color(0xFF8DA6BC)
 
+// Set this to the HTTPS URL of your deployed VLAS backend + /chat.
+// Never put your Groq API key in this Android project.
+private const val BACKEND_CHAT_URL = "https://YOUR_BACKEND_HOST/chat"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = Night) {
-                    VlasDashboard()
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = Cyan,
+                background = Night,
+                surface = Panel,
+                onSurface = Color.White
+            )) {
+                Surface(Modifier.fillMaxSize(), color = Night) {
+                    VlasApp()
                 }
             }
         }
@@ -64,108 +70,133 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VlasDashboard() {
-    val pulse = rememberInfiniteTransition(label = "core-pulse")
-    val glow by pulse.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
-        label = "glow"
-    )
+private fun VlasApp() {
+    var showChat by remember { mutableStateOf(false) }
+    if (showChat) ChatScreen(onBack = { showChat = false }) else Dashboard(onOpenChat = { showChat = true })
+}
 
+@Composable
+private fun Dashboard(onOpenChat: () -> Unit) {
+    val pulse = rememberInfiniteTransition(label = "core-pulse")
+    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night)))
-            .padding(horizontal = 22.dp, vertical = 26.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night))).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("VLAS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Text("VLAS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Text("VIRTUAL LOGIC ASSISTANT SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
             Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted)
         }
-
         Spacer(Modifier.height(38.dp))
-        Text("SYSTEM ONLINE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Text("SYSTEM INITIALIZED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Spacer(Modifier.height(18.dp))
-
-        Box(
-            modifier = Modifier
-                .size(190.dp)
-                .alpha(glow)
-                .border(1.dp, Cyan.copy(alpha = 0.55f), CircleShape)
-                .padding(12.dp)
-                .border(1.dp, Cyan.copy(alpha = 0.28f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))),
-                contentAlignment = Alignment.Center
-            ) {
+        Box(Modifier.size(190.dp).alpha(glow).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp).border(1.dp, Cyan.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.GraphicEq, contentDescription = "VLAS core", tint = Color.White, modifier = Modifier.size(48.dp))
             }
         }
-
         Spacer(Modifier.height(20.dp))
         Text("Good day. I'm VLAS.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(7.dp))
-        Text("Your assistant is ready for its first command.", color = Muted, fontSize = 12.sp)
-
+        Text("Your personal AI interface.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(28.dp))
-        StatusPanel()
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
+            Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.height(14.dp))
+            StatusLine("Interface", "READY", true)
+            StatusLine("AI chat module", "BACKEND SETUP REQUIRED", false)
+            StatusLine("Voice engine", "COMING NEXT", false)
+        }
         Spacer(Modifier.weight(1f))
+        Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
+            Text("OPEN VLAS CHAT", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("VLAS ANDROID  •  BUILD 0.2.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+    }
+}
 
-        Button(
-            onClick = { },
-            modifier = Modifier.fillMaxWidth().height(58.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))
-        ) {
-            Icon(Icons.Default.Mic, contentDescription = null)
-            Text("  START LISTENING", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+@Composable
+private fun StatusLine(label: String, value: String, ready: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color(0xFFD5E4F2), fontSize = 12.sp)
+        Text(value, color = if (ready) Cyan else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private data class ChatMessage(val text: String, val fromUser: Boolean)
+
+@Composable
+private fun ChatScreen(onBack: () -> Unit) {
+    val messages = remember { mutableStateListOf(ChatMessage("VLAS systems initialized. Configure your backend URL to begin.", false)) }
+    var input by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxSize().background(Night).padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
+            Column {
+                Text("VLAS CHAT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("SECURE BACKEND CONNECTION", color = Muted, fontSize = 9.sp)
+            }
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Terminal, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
-            Text("VLAS ANDROID  •  BUILD 0.1.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(messages) { message ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+                    Text(message.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp))
+                }
+            }
+            if (loading) item { Text("VLAS is thinking…", color = Cyan, fontSize = 12.sp) }
         }
+        error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.weight(1f).padding(10.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                cursorBrush = Brush.verticalGradient(listOf(Cyan, Cyan)),
+                decorationBox = { inner -> Box { if (input.isEmpty()) Text("Message VLAS…", color = Muted, fontSize = 14.sp); inner() } }
+            )
+            IconButton(enabled = input.isNotBlank() && !loading, onClick = {
+                val prompt = input.trim()
+                input = ""
+                error = null
+                messages.add(ChatMessage(prompt, true))
+                loading = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { sendToBackend(prompt) }
+                    result.onSuccess { messages.add(ChatMessage(it, false)) }
+                        .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
+                    loading = false
+                }
+            }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Cyan) }
+        }
+        Text("Your AI key stays on the backend, never in this app.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
-@Composable
-private fun StatusPanel() {
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Panel)
-            .border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp))
-            .padding(18.dp)
-    ) {
-        Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(Modifier.height(14.dp))
-        StatusLine("Interface", "INITIALIZED")
-        StatusLine("Voice engine", "NOT CONNECTED")
-        StatusLine("AI connection", "AWAITING BACKEND")
+private fun sendToBackend(prompt: String): Result<String> = runCatching {
+    require(!BACKEND_CHAT_URL.contains("YOUR_BACKEND_HOST")) {
+        "Set BACKEND_CHAT_URL in MainActivity.kt to your deployed HTTPS backend URL."
     }
-}
-
-@Composable
-private fun StatusLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = Color(0xFFD5E4F2), fontSize = 12.sp)
-        Text(value, color = if (value == "INITIALIZED") Cyan else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+    val json = JSONObject().put("message", prompt).toString()
+    val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
+    val request = Request.Builder().url(BACKEND_CHAT_URL).post(body).build()
+    client.newCall(request).execute().use { response ->
+        val responseText = response.body?.string().orEmpty()
+        if (!response.isSuccessful) error("Backend error (${response.code}): ${responseText.take(240)}")
+        val parsed = JSONObject(responseText)
+        parsed.optString("reply").takeIf { it.isNotBlank() } ?: error("Backend returned an empty reply.")
     }
 }
