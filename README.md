@@ -29,6 +29,7 @@
 - [x] Chat quick-prompt suggestions for explanations, planning, brainstorming, and summaries
 - [x] One-tap copy action for assistant responses
 - [x] Share conversation transcript through the Android share sheet
+- [x] Timestamp chat messages and include times in shared transcripts
 - [x] Automatic chat scroll to the newest message
 - [x] Confirmation dialog before clearing saved conversation history
 - [ ] Physical-device testing and release packaging
