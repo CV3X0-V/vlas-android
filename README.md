@@ -1,69 +1,64 @@
 # VLAS — Virtual Logic Assistant System
 
-<p align="center">
-  <img src="assets/vlas-banner.svg" alt="VLAS futuristic blue assistant banner" width="100%" />
-</p>
+<p align="center"><img src="assets/vlas-banner.svg" alt="VLAS futuristic blue assistant banner" width="100%" /></p>
+<p align="center"><strong>A futuristic Android AI assistant built with Kotlin, Jetpack Compose, and a secure Groq backend.</strong></p>
 
-<p align="center"><strong>A futuristic Android AI assistant built with Kotlin and Jetpack Compose.</strong></p>
+## Implemented
 
-VLAS is an Android assistant project inspired by cinematic command-center interfaces. The first app foundation is now in the repository: a dark blue dashboard, animated core indicator, system status panel, and listening action placeholder.
+- [x] Android Gradle project (Kotlin + Jetpack Compose)
+- [x] Dark blue VLAS dashboard with animated core
+- [x] Chat screen with message bubbles, loading state, and error handling
+- [x] HTTPS backend client (OkHttp)
+- [x] Node.js backend that proxies requests to Groq
+- [x] API key kept server-side in environment variables
+- [ ] Speech recognition and text-to-speech
+- [ ] User-configurable backend URL / settings screen
+- [ ] Android build verification and release packaging
 
-## Current implementation
-
-- [x] Android Gradle project and app module
-- [x] Kotlin + Jetpack Compose dashboard
-- [x] VLAS visual identity and animated core glow
-- [x] Initial system status panel
-- [ ] Connect the dashboard to a working chat screen
-- [ ] Add secure backend integration for the AI provider
-- [ ] Add speech recognition and spoken responses
-- [ ] Add settings and useful assistant tools
-
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Android | Kotlin, Android SDK |
-| UI | Jetpack Compose, Material 3 |
-| Build | Gradle Kotlin DSL |
-| Voice (planned) | Android SpeechRecognizer + TextToSpeech |
-| AI (planned) | Groq API through a backend service |
-
-## Open the project
-
-1. Open this repository in Android Studio.
-2. Allow Android Studio to sync the Gradle project.
-3. Use JDK 17.
-4. Run the `app` configuration on an Android device or emulator (Android 8.0 / API 26 or newer).
-
-## AI key security
-
-The Android application must **never contain a real provider API key**. APKs can be inspected, so putting a key in Kotlin source, resources, or BuildConfig is not secure.
-
-The intended architecture is:
+## Architecture
 
 ```text
-VLAS Android app  ->  Your backend  ->  Groq API
-                         |
-                  GROQ_API_KEY
-                  (server secret)
+Android app --HTTPS--> VLAS backend --HTTPS--> Groq API
+                            |
+                      GROQ_API_KEY
+                      server secret
 ```
 
-Configure `GROQ_API_KEY` as a secret environment variable on the backend host. The app will call your backend; the backend will call Groq. Do not commit real keys to this repository or paste them into chat.
+The Android app never receives or stores the Groq API key.
 
-## Repository layout
+## Run the backend
+
+Requirements: Node.js 20 or newer.
+
+1. Open the `backend` directory.
+2. Install dependencies with `npm install`.
+3. Copy `.env.example` to `.env` and set your own `GROQ_API_KEY`.
+4. Start the server with `npm start`.
+5. Check `GET /health`; the service should return `{"status":"ok","service":"vlas-backend"}`.
+
+For deployment, configure `GROQ_API_KEY` as a secret environment variable in your hosting provider. Do not commit `.env`. Use HTTPS in production. Add authentication and rate limiting before exposing the endpoint publicly.
+
+## Connect Android to the backend
+
+In `app/src/main/java/com/cv3x0/vlas/MainActivity.kt`, set `BACKEND_CHAT_URL` to your backend's HTTPS URL ending in `/chat`. Do not use a real API key in Android code. For local device testing, the Android emulator can reach the host machine through `10.0.2.2`; a physical phone needs a reachable LAN address and a development-only cleartext configuration or, preferably, HTTPS.
+
+## Build Android app
+
+Open the repository in Android Studio, use JDK 17, allow Gradle sync, then run the `app` configuration on an Android 8.0+ device or emulator. This repository currently does not include a Gradle wrapper; Android Studio can import the Gradle project.
+
+## Security notes
+
+- Keep `GROQ_API_KEY` only in backend environment secrets.
+- Never commit `.env`, keys, or provider credentials.
+- Use HTTPS, authentication, request limits, and rate limiting before public deployment.
+- The backend validates message length and avoids returning provider error details to clients.
+
+## Repository structure
 
 ```text
-.
-├── app/
-│   ├── build.gradle.kts
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       └── java/com/cv3x0/vlas/MainActivity.kt
-├── assets/vlas-banner.svg
-├── build.gradle.kts
-├── gradle.properties
-└── settings.gradle.kts
+app/       Android Kotlin + Compose app
+backend/   Node.js Groq proxy service
+assets/    VLAS branding
 ```
 
-VLAS is an early work in progress. The current dashboard is a UI foundation; voice and AI actions are not connected yet.
+VLAS is under active development. The chat UI and backend are implemented as a foundation; deployment, Android build verification, and voice features remain.
