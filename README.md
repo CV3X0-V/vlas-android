@@ -24,6 +24,8 @@
 - [x] Command Center dashboard with device model and Android API information
 - [x] Battery percentage and validated network connectivity status
 - [x] Quick links to Android Wi-Fi, Bluetooth, battery, and general settings
+- [x] App launcher shortcuts for camera, calendar, and clock (when available)
+- [x] Customizable dashboard widgets with locally saved visibility preferences
 - [ ] Physical-device testing and release packaging
 
 ## Architecture
