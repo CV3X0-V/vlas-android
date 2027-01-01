@@ -16,6 +16,8 @@
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
 - [x] Persistent on-device chat history (last 100 messages)
 - [x] Clear conversation control
+- [x] Configurable assistant personality (Balanced, Concise, Detailed, Study mode)
+- [x] Server-side personality prompts with a safe Balanced fallback
 - [ ] Android build verification and release packaging
 
 ## Architecture
