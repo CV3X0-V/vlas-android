@@ -1,6 +1,8 @@
 package com.cv3x0.vlas
 
 import android.os.Bundle
+import android.content.Context
+import java.net.URI
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.RepeatMode
@@ -50,7 +52,8 @@ private val Muted = Color(0xFF8DA6BC)
 
 // Set this to the HTTPS URL of your deployed VLAS backend + /chat.
 // Never put your Groq API key in this Android project.
-private const val BACKEND_CHAT_URL = "https://YOUR_BACKEND_HOST/chat"
+private const val PREFS_NAME = "vlas_settings"
+private const val PREF_BACKEND_URL = "backend_chat_url"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,12 +75,23 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun VlasApp() {
-    var showChat by remember { mutableStateOf(false) }
-    if (showChat) ChatScreen(onBack = { showChat = false }) else Dashboard(onOpenChat = { showChat = true })
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var backendUrl by remember { mutableStateOf(preferences.getString(PREF_BACKEND_URL, "").orEmpty()) }
+    var screen by remember { mutableStateOf("home") }
+    when (screen) {
+        "chat" -> ChatScreen(backendUrl = backendUrl, onBack = { screen = "home" })
+        "settings" -> SettingsScreen(initialUrl = backendUrl, onBack = { screen = "home" }, onSave = { newUrl ->
+            preferences.edit().putString(PREF_BACKEND_URL, newUrl).apply()
+            backendUrl = newUrl
+            screen = "home"
+        })
+        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, backendConfigured = backendUrl.isNotBlank())
+    }
 }
 
 @Composable
-private fun Dashboard(onOpenChat: () -> Unit) {
+private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backendConfigured: Boolean) {
     val pulse = rememberInfiniteTransition(label = "core-pulse")
     val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
     Column(
@@ -89,7 +103,7 @@ private fun Dashboard(onOpenChat: () -> Unit) {
                 Text("VLAS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Text("VIRTUAL LOGIC ASSISTANT SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
-            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted)
+            IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
         }
         Spacer(Modifier.height(38.dp))
         Text("SYSTEM INITIALIZED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -108,7 +122,7 @@ private fun Dashboard(onOpenChat: () -> Unit) {
             Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(14.dp))
             StatusLine("Interface", "READY", true)
-            StatusLine("AI chat module", "BACKEND SETUP REQUIRED", false)
+            StatusLine("AI chat module", if (backendConfigured) "CONFIGURED" else "SETUP REQUIRED", backendConfigured)
             StatusLine("Voice engine", "COMING NEXT", false)
         }
         Spacer(Modifier.weight(1f))
@@ -121,6 +135,34 @@ private fun Dashboard(onOpenChat: () -> Unit) {
 }
 
 @Composable
+private fun SettingsScreen(initialUrl: String, onBack: () -> Unit, onSave: (String) -> Unit) {
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
+            Text("VLAS SETTINGS", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        }
+        Text("Backend connection", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Enter your deployed backend HTTPS address ending in /chat. Keep your Groq key on the backend.", color = Muted, fontSize = 12.sp)
+        OutlinedTextField(value = url, onValueChange = { url = it.trim(); error = null }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Backend chat URL") }, placeholder = { Text("https://your-service.example/chat") }, singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted))
+        error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+        Button(onClick = { if (isValidBackendUrl(url)) onSave(url) else error = "Enter a valid HTTPS URL ending in /chat." },
+            modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
+            Text("SAVE CONNECTION", fontWeight = FontWeight.Bold)
+        }
+        Text("HTTP addresses are rejected. Never paste an API key here.", color = Muted, fontSize = 11.sp)
+    }
+}
+private fun isValidBackendUrl(value: String): Boolean = runCatching {
+    val uri = URI(value)
+    uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.path.orEmpty().endsWith("/chat")
+}.getOrDefault(false)
+
+@Composable
 private fun StatusLine(label: String, value: String, ready: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = Color(0xFFD5E4F2), fontSize = 12.sp)
@@ -131,8 +173,8 @@ private fun StatusLine(label: String, value: String, ready: Boolean) {
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 @Composable
-private fun ChatScreen(onBack: () -> Unit) {
-    val messages = remember { mutableStateListOf(ChatMessage("VLAS systems initialized. Configure your backend URL to begin.", false)) }
+private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
+    val messages = remember { mutableStateListOf(ChatMessage("VLAS systems initialized. Open Settings to configure the backend connection.", false)) }
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -172,7 +214,7 @@ private fun ChatScreen(onBack: () -> Unit) {
                 messages.add(ChatMessage(prompt, true))
                 loading = true
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList()) }
+                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl) }
                     result.onSuccess { messages.add(ChatMessage(it, false)) }
                         .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
                     loading = false
@@ -183,10 +225,8 @@ private fun ChatScreen(onBack: () -> Unit) {
     }
 }
 
-private fun sendToBackend(history: List<ChatMessage>): Result<String> = runCatching {
-    require(!BACKEND_CHAT_URL.contains("YOUR_BACKEND_HOST")) {
-        "Set BACKEND_CHAT_URL in MainActivity.kt to your deployed HTTPS backend URL."
-    }
+private fun sendToBackend(history: List<ChatMessage>, backendUrl: String): Result<String> = runCatching {
+    require(isValidBackendUrl(backendUrl)) { "Open VLAS Settings and save your HTTPS backend URL ending in /chat." }
     val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -197,7 +237,7 @@ private fun sendToBackend(history: List<ChatMessage>): Result<String> = runCatch
     }
     val json = JSONObject().put("messages", conversation).toString()
     val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
-    val request = Request.Builder().url(BACKEND_CHAT_URL).post(body).build()
+    val request = Request.Builder().url(backendUrl).post(body).build()
     client.newCall(request).execute().use { response ->
         val responseText = response.body?.string().orEmpty()
         if (!response.isSuccessful) error("Backend error (${response.code}): ${responseText.take(240)}")
