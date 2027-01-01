@@ -31,6 +31,7 @@
 - [x] Share conversation transcript through the Android share sheet
 - [x] Timestamp chat messages with calendar dates and times
 - [x] Include a titled, export-dated transcript with full message dates when sharing
+- [x] Retry action for failed assistant requests without retyping the message
 - [x] Automatic chat scroll to the newest message
 - [x] Confirmation dialog before clearing saved conversation history
 - [ ] Physical-device testing and release packaging
