@@ -477,7 +477,23 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 }
             }
         }
-        error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+        error?.let { message ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(message, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                if (!loading && messages.lastOrNull()?.fromUser == true) {
+                    TextButton(onClick = {
+                        error = null
+                        loading = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
+                            result.onSuccess { messages.add(ChatMessage(it, false)) }
+                                .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
+                            loading = false
+                        }
+                    }) { Text("RETRY", color = Cyan, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
         if (showClearConfirmation) {
             AlertDialog(
                 onDismissRequest = { showClearConfirmation = false },
