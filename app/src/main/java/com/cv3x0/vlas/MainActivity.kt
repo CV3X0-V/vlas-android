@@ -118,6 +118,7 @@ private fun VlasApp() {
     var screen by remember { mutableStateOf("home") }
     when (screen) {
         "chat" -> ChatScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" })
+        "voice" -> VoiceCommandScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" }, onOpenChat = { screen = "chat" })
         "activity" -> ActivityLogScreen(onBack = { screen = "home" })
         "notifications" -> NotificationCenterScreen(onBack = { screen = "home" })
         "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, showStatus = showStatus, showDevice = showDevice, showActions = showActions, onBack = { screen = "home" }, onSave = { newUrl, newPersonality, status, device, actions ->
@@ -130,7 +131,7 @@ private fun VlasApp() {
             showActions = actions
             screen = "home"
         })
-        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, onOpenActivity = { screen = "activity" }, onOpenNotifications = { screen = "notifications" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
+        else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenVoice = { screen = "voice" }, onOpenSettings = { screen = "settings" }, onOpenActivity = { screen = "activity" }, onOpenNotifications = { screen = "notifications" }, backendConfigured = backendUrl.isNotBlank(), showStatus = showStatus, showDevice = showDevice, showActions = showActions)
     }
 }
 
@@ -259,7 +260,7 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 }
 
 @Composable
-private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, onOpenNotifications: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
+private fun Dashboard(onOpenChat: () -> Unit, onOpenVoice: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, onOpenNotifications: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
     LaunchedEffect(context) {
@@ -356,6 +357,13 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpen
         Spacer(Modifier.height(18.dp))
         Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
             Text("OPEN VLAS CHAT", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
+            Icon(Icons.Default.Mic, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text("VOICE COMMAND CENTER", fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         }
         Spacer(Modifier.height(14.dp))
         Text("VLAS ANDROID  •  BUILD 0.3.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
@@ -542,6 +550,141 @@ private fun StatusLine(label: String, value: String, ready: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = Color(0xFFD5E4F2), fontSize = 12.sp)
         Text(value, color = if (ready) Cyan else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+@Composable
+private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var transcript by remember { mutableStateOf("") }
+    var response by remember { mutableStateOf("Your voice interface is ready. Tap the microphone when you want to speak.") }
+    var status by remember { mutableStateOf("STANDBY") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var ttsReady by remember { mutableStateOf(false) }
+    val speech = remember(context) {
+        TextToSpeech(context) { result -> ttsReady = result == TextToSpeech.SUCCESS }
+    }
+    DisposableEffect(speech) {
+        onDispose { speech.stop(); speech.shutdown() }
+    }
+    LaunchedEffect(ttsReady) { if (ttsReady) speech.language = Locale.getDefault() }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            transcript = spoken
+            error = null
+            status = "TRANSCRIPT READY"
+        } else if (result.resultCode == android.app.Activity.RESULT_OK) {
+            error = "No speech was recognized. Please try again."
+            status = "STANDBY"
+        } else status = "STANDBY"
+    }
+    val startListening: () -> Unit = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to VLAS")
+        }
+        status = "LISTENING"
+        try { speechLauncher.launch(intent) }
+        catch (_: android.content.ActivityNotFoundException) {
+            status = "UNAVAILABLE"
+            error = "No speech recognition service is available on this device."
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startListening() else {
+            status = "PERMISSION REQUIRED"
+            error = "Microphone permission was denied. You can still type in VLAS Chat."
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night))).padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
+            Column {
+                Text("VOICE COMMAND CENTER", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("TAP TO SPEAK • ON-DEMAND ONLY", color = Muted, fontSize = 9.sp)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(184.dp).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp)
+                    .border(1.dp, Cyan.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(112.dp).clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.GraphicEq, contentDescription = "Voice interface", tint = Color.White, modifier = Modifier.size(52.dp))
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text(status, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("VLAS is listening only when you tap the microphone.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+            .border(1.dp, Color(0xFF1B3854), RoundedCornerShape(16.dp)).padding(15.dp)) {
+            Text("RECOGNIZED SPEECH", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(7.dp))
+            Text(transcript.ifBlank { "Your spoken words will appear here." }, color = if (transcript.isBlank()) Muted else Color.White, fontSize = 14.sp)
+            Spacer(Modifier.height(14.dp))
+            Text("VLAS RESPONSE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(7.dp))
+            Text(response, color = Color.White, fontSize = 14.sp)
+            error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Button(onClick = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+            else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }, modifier = Modifier.fillMaxWidth().height(56.dp), enabled = !loading,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4)), shape = RoundedCornerShape(16.dp)) {
+            Icon(Icons.Default.Mic, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("TAP TO SPEAK", fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val prompt = transcript.trim()
+                if (prompt.isNotBlank() && !loading) {
+                    loading = true
+                    error = null
+                    status = "PROCESSING"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            sendToBackend(listOf(ChatMessage(prompt, true)), backendUrl, personality)
+                        }
+                        result.onSuccess {
+                            response = it
+                            status = "RESPONSE READY"
+                            appendActivityLog(context, "Voice command response received")
+                        }.onFailure {
+                            error = it.message ?: "Unable to reach VLAS backend."
+                            status = "REQUEST FAILED"
+                            appendActivityLog(context, "Voice command request failed")
+                        }
+                        loading = false
+                    }
+                }
+            }, modifier = Modifier.weight(1f).height(50.dp), enabled = transcript.isNotBlank() && !loading) {
+                Text(if (loading) "PROCESSING…" else "SEND TO VLAS")
+            }
+            OutlinedButton(onClick = {
+                if (ttsReady && response.isNotBlank()) speech.speak(response, TextToSpeech.QUEUE_FLUSH, null, "vlas-voice-response")
+            }, modifier = Modifier.weight(1f).height(50.dp), enabled = ttsReady && response.isNotBlank()) {
+                Icon(Icons.Default.VolumeUp, contentDescription = "Speak response")
+                Spacer(Modifier.width(5.dp))
+                Text("SPEAK")
+            }
+        }
+        TextButton(onClick = onOpenChat, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("OPEN FULL CHAT", color = Cyan)
+        }
     }
 }
 
