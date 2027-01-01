@@ -12,6 +12,7 @@
 - [x] Node.js backend that proxies requests to Groq
 - [x] API key kept server-side in environment variables
 - [x] Speech-to-text input with runtime microphone permission
+- [x] Dedicated Voice Command Center with explicit tap-to-listen controls, transcript preview, backend submission, and spoken replies
 - [x] Text-to-speech playback for assistant replies
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
 - [x] Backend connection test using the `/health` endpoint with a clear status result
@@ -89,4 +90,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. The Command Center reads battery and network status and opens Android system settings pages; it does not silently toggle radios or change protected system settings. Chat history is stored locally on the device (up to 100 messages), automatically follows the newest message, and requires confirmation before being cleared.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented, including a dedicated Voice Command Center with explicit tap-to-listen, transcript preview, backend submission, and text-to-speech playback; device-level testing is still required. The Command Center reads battery and network status and opens Android system settings pages; it does not silently toggle radios or change protected system settings. Chat history is stored locally on the device (up to 100 messages), automatically follows the newest message, and requires confirmation before being cleared.
