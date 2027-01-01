@@ -703,17 +703,24 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
                     error = null
                     status = "PROCESSING"
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            sendToBackend(listOf(ChatMessage(prompt, true)), backendUrl, personality)
-                        }
-                        result.onSuccess {
-                            response = it
-                            status = "RESPONSE READY"
-                            appendActivityLog(context, "Voice command response received")
-                        }.onFailure {
-                            error = it.message ?: "Unable to reach VLAS backend."
-                            status = "REQUEST FAILED"
-                            appendActivityLog(context, "Voice command request failed")
+                        val localReply = runLocalCommand(context, prompt)
+                        if (localReply != null) {
+                            response = localReply
+                            status = "LOCAL COMMAND COMPLETE"
+                            appendActivityLog(context, "Local voice command handled: $prompt")
+                        } else {
+                            val result = withContext(Dispatchers.IO) {
+                                sendToBackend(listOf(ChatMessage(prompt, true)), backendUrl, personality)
+                            }
+                            result.onSuccess {
+                                response = it
+                                status = "RESPONSE READY"
+                                appendActivityLog(context, "Voice command response received")
+                            }.onFailure {
+                                error = it.message ?: "Unable to reach VLAS backend."
+                                status = "REQUEST FAILED"
+                                appendActivityLog(context, "Voice command request failed")
+                            }
                         }
                         loading = false
                     }
@@ -745,6 +752,41 @@ private fun VoiceCommandScreen(backendUrl: String, personality: String, onBack: 
         TextButton(onClick = onOpenChat, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("OPEN FULL CHAT", color = Cyan)
         }
+    }
+}
+
+private fun runLocalCommand(context: Context, rawCommand: String): String? {
+    val command = rawCommand.trim().lowercase(Locale.ROOT)
+        .removeSuffix(".").removeSuffix("!")
+        .removePrefix("please ").removePrefix("can you ")
+    val action = when (command) {
+        "open settings", "show settings", "launch settings" -> Settings.ACTION_SETTINGS
+        "open wi-fi settings", "open wifi settings", "show wi-fi settings", "show wifi settings" -> Settings.ACTION_WIFI_SETTINGS
+        "open bluetooth settings", "show bluetooth settings" -> Settings.ACTION_BLUETOOTH_SETTINGS
+        "open battery settings", "show battery settings" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+        "open camera", "launch camera", "show camera" -> android.provider.MediaStore.ACTION_IMAGE_CAPTURE
+        "open calendar", "launch calendar", "show calendar" -> Intent.ACTION_MAIN
+        "open clock", "launch clock", "show clock", "open alarms" -> android.provider.AlarmClock.ACTION_SHOW_ALARMS
+        else -> return null
+    }
+    val intent = Intent(action)
+    if (command.contains("calendar")) intent.addCategory(Intent.CATEGORY_APP_CALENDAR)
+    if (command.contains("clock") || command.contains("alarms")) intent.addCategory(Intent.CATEGORY_APP_CLOCK)
+    return try {
+        context.startActivity(intent)
+        "Opening " + when {
+            command.contains("wi-fi") || command.contains("wifi") -> "Wi-Fi settings."
+            command.contains("bluetooth") -> "Bluetooth settings."
+            command.contains("battery") -> "battery settings."
+            command.contains("camera") -> "camera."
+            command.contains("calendar") -> "calendar."
+            command.contains("clock") || command.contains("alarms") -> "clock."
+            else -> "settings."
+        }
+    } catch (_: android.content.ActivityNotFoundException) {
+        "That app or settings page is not available on this device."
+    } catch (_: SecurityException) {
+        "Android blocked that action on this device."
     }
 }
 
@@ -990,15 +1032,22 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 messages.add(ChatMessage(prompt, true))
                 loading = true
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
-                    result.onSuccess {
-                        appendActivityLog(context, "Chat response received")
-                        messages.add(ChatMessage(it, false))
-                    }.onFailure {
-                        appendActivityLog(context, "Chat request failed")
-                        error = it.message ?: "Unable to reach VLAS backend."
+                    val localReply = runLocalCommand(context, prompt)
+                    if (localReply != null) {
+                        appendActivityLog(context, "Local command handled: $prompt")
+                        messages.add(ChatMessage(localReply, false))
+                        loading = false
+                    } else {
+                        val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
+                        result.onSuccess {
+                            appendActivityLog(context, "Chat response received")
+                            messages.add(ChatMessage(it, false))
+                        }.onFailure {
+                            appendActivityLog(context, "Chat request failed")
+                            error = it.message ?: "Unable to reach VLAS backend."
+                        }
+                        loading = false
                     }
-                    loading = false
                 }
             }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Cyan) }
         }
