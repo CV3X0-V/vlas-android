@@ -10,6 +10,13 @@ const apiKey = process.env.GROQ_API_KEY;
 const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 const port = Number(process.env.PORT || 8787);
 
+const personalityPrompts = {
+  balanced: "You are VLAS, a helpful, precise Android AI assistant. Be clear, safe, and concise. Adapt detail to the user's question.",
+  concise: "You are VLAS, a concise Android AI assistant. Answer directly with the essential information, while remaining accurate and safe.",
+  detailed: "You are VLAS, a thorough Android AI assistant. Explain concepts clearly, organize complex answers, and remain accurate and safe.",
+  study: "You are VLAS Study Mode, a patient learning assistant. Teach concepts step by step, use simple examples, check understanding when useful, and help the learner reach answers rather than merely giving them. Keep content accurate and safe."
+};
+
 const chatLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 20,
@@ -29,6 +36,8 @@ app.post("/chat", chatLimiter, async (req, res) => {
     return res.status(400).json({ error: "messages must be an array containing 1 to 20 messages." });
   }
   const messages = [];
+  const requestedPersonality = typeof req.body?.personality === "string" ? req.body.personality : "balanced";
+  const systemPrompt = personalityPrompts[requestedPersonality] || personalityPrompts.balanced;
   for (const item of incoming) {
     const role = item?.role;
     const content = typeof item?.content === "string" ? item.content.trim() : "";
@@ -51,7 +60,7 @@ app.post("/chat", chatLimiter, async (req, res) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: "You are VLAS, a helpful, precise Android AI assistant. Be clear, safe, and concise." },
+          { role: "system", content: systemPrompt },
           ...messages
         ],
         temperature: 0.7,
