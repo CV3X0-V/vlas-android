@@ -21,7 +21,10 @@
 - [x] Conversation-aware prompts that use supplied recent chat history
 - [x] Context budget that retains the newest messages when history is too long
 - [x] Clarification guidance for missing context and age-appropriate response guidance
-- [ ] Android build verification and release packaging
+- [x] Command Center dashboard with device model and Android API information
+- [x] Battery percentage and validated network connectivity status
+- [x] Quick links to Android Wi-Fi, Bluetooth, battery, and general settings
+- [ ] Physical-device testing and release packaging
 
 ## Architecture
 
@@ -70,4 +73,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. Chat history is stored locally on the device (up to 100 messages) and can be cleared from the chat screen.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. The Command Center reads battery and network status and opens Android system settings pages; it does not silently toggle radios or change protected system settings. Chat history is stored locally on the device (up to 100 messages) and can be cleared from the chat screen.
