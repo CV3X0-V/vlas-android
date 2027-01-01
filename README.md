@@ -33,6 +33,7 @@
 - [x] Timestamp chat messages with calendar dates and times
 - [x] Include a titled, export-dated transcript with full message dates when sharing
 - [x] Retry action for failed assistant requests without retyping the message
+- [x] Live chat connectivity indicator with offline guidance and retry-after-reconnect messaging
 - [x] Automatic chat scroll to the newest message
 - [x] Confirmation dialog before clearing saved conversation history
 - [ ] Physical-device testing and release packaging
