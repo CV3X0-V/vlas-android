@@ -14,6 +14,7 @@
 - [x] Speech-to-text input with runtime microphone permission
 - [x] Text-to-speech playback for assistant replies
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
+- [x] Backend connection test using the `/health` endpoint with a clear status result
 - [x] Persistent on-device chat history (last 100 messages)
 - [x] Clear conversation control
 - [x] Configurable assistant personality (Balanced, Concise, Detailed, Study mode)
