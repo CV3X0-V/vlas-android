@@ -15,6 +15,7 @@
 - [x] Text-to-speech playback for assistant replies
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
 - [x] Backend connection test using the `/health` endpoint with a clear status result
+- [x] Connection diagnostics panel with live network state and persisted last successful health-check time
 - [x] Persistent on-device chat history (last 100 messages)
 - [x] Clear conversation control
 - [x] Configurable assistant personality (Balanced, Concise, Detailed, Study mode)
