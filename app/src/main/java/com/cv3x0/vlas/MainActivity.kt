@@ -65,6 +65,7 @@ private val Muted = Color(0xFF8DA6BC)
 // Never put your Groq API key in this Android project.
 private const val PREFS_NAME = "vlas_settings"
 private const val PREF_BACKEND_URL = "backend_chat_url"
+private const val PREF_PERSONALITY = "assistant_personality"
 private const val PREF_CHAT_HISTORY = "chat_history_v1"
 
 class MainActivity : ComponentActivity() {
@@ -90,12 +91,14 @@ private fun VlasApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var backendUrl by remember { mutableStateOf(preferences.getString(PREF_BACKEND_URL, "").orEmpty()) }
+    var personality by remember { mutableStateOf(preferences.getString(PREF_PERSONALITY, "balanced") ?: "balanced") }
     var screen by remember { mutableStateOf("home") }
     when (screen) {
-        "chat" -> ChatScreen(backendUrl = backendUrl, onBack = { screen = "home" })
-        "settings" -> SettingsScreen(initialUrl = backendUrl, onBack = { screen = "home" }, onSave = { newUrl ->
-            preferences.edit().putString(PREF_BACKEND_URL, newUrl).apply()
+        "chat" -> ChatScreen(backendUrl = backendUrl, personality = personality, onBack = { screen = "home" })
+        "settings" -> SettingsScreen(initialUrl = backendUrl, initialPersonality = personality, onBack = { screen = "home" }, onSave = { newUrl, newPersonality ->
+            preferences.edit().putString(PREF_BACKEND_URL, newUrl).putString(PREF_PERSONALITY, newPersonality).apply()
             backendUrl = newUrl
+            personality = newPersonality
             screen = "home"
         })
         else -> Dashboard(onOpenChat = { screen = "chat" }, onOpenSettings = { screen = "settings" }, backendConfigured = backendUrl.isNotBlank())
@@ -147,8 +150,10 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
 }
 
 @Composable
-private fun SettingsScreen(initialUrl: String, onBack: () -> Unit, onSave: (String) -> Unit) {
+private fun SettingsScreen(initialUrl: String, initialPersonality: String, onBack: () -> Unit, onSave: (String, String) -> Unit) {
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var personality by remember(initialPersonality) { mutableStateOf(initialPersonality) }
+    var personalityMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,12 +162,24 @@ private fun SettingsScreen(initialUrl: String, onBack: () -> Unit, onSave: (Stri
         }
         Text("Backend connection", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text("Enter your deployed backend HTTPS address ending in /chat. Keep your Groq key on the backend.", color = Muted, fontSize = 12.sp)
+        Text("Assistant personality", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { personalityMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(when (personality) { "concise" -> "Concise"; "detailed" -> "Detailed"; "study" -> "Study mode"; else -> "Balanced" }, color = Cyan)
+            }
+            DropdownMenu(expanded = personalityMenuExpanded, onDismissRequest = { personalityMenuExpanded = false }) {
+                listOf("balanced" to "Balanced", "concise" to "Concise", "detailed" to "Detailed", "study" to "Study mode").forEach { (value, title) ->
+                    DropdownMenuItem(text = { Text(title) }, onClick = { personality = value; personalityMenuExpanded = false })
+                }
+            }
+        }
+        Text("Balanced is the default. Study mode explains concepts step by step.", color = Muted, fontSize = 11.sp)
         OutlinedTextField(value = url, onValueChange = { url = it.trim(); error = null }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Backend chat URL") }, placeholder = { Text("https://your-service.example/chat") }, singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                 focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted))
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
-        Button(onClick = { if (isValidBackendUrl(url)) onSave(url) else error = "Enter a valid HTTPS URL ending in /chat." },
+        Button(onClick = { if (isValidBackendUrl(url)) onSave(url, personality) else error = "Enter a valid HTTPS URL ending in /chat." },
             modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
             Text("SAVE CONNECTION", fontWeight = FontWeight.Bold)
         }
@@ -185,7 +202,7 @@ private fun StatusLine(label: String, value: String, ready: Boolean) {
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 @Composable
-private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
+private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     val messages = remember {
@@ -205,7 +222,7 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.toList()) {
         val saved = JSONArray()
         messages.takeLast(100).forEach { item ->
             saved.put(JSONObject().put("text", item.text).put("fromUser", item.fromUser))
@@ -312,7 +329,7 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
                 messages.add(ChatMessage(prompt, true))
                 loading = true
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl) }
+                    val result = withContext(Dispatchers.IO) { sendToBackend(messages.toList(), backendUrl, personality) }
                     result.onSuccess { messages.add(ChatMessage(it, false)) }
                         .onFailure { error = it.message ?: "Unable to reach VLAS backend." }
                     loading = false
@@ -323,7 +340,7 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
     }
 }
 
-private fun sendToBackend(history: List<ChatMessage>, backendUrl: String): Result<String> = runCatching {
+private fun sendToBackend(history: List<ChatMessage>, backendUrl: String, personality: String): Result<String> = runCatching {
     require(isValidBackendUrl(backendUrl)) { "Open VLAS Settings and save your HTTPS backend URL ending in /chat." }
     val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -333,7 +350,7 @@ private fun sendToBackend(history: List<ChatMessage>, backendUrl: String): Resul
     history.takeLast(20).forEach { item ->
         conversation.put(JSONObject().put("role", if (item.fromUser) "user" else "assistant").put("content", item.text))
     }
-    val json = JSONObject().put("messages", conversation).toString()
+    val json = JSONObject().put("messages", conversation).put("personality", personality).toString()
     val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
     val request = Request.Builder().url(backendUrl).post(body).build()
     client.newCall(request).execute().use { response ->
