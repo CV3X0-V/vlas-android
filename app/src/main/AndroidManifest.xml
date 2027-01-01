@@ -10,6 +10,7 @@
     <application
         android:allowBackup="false"
         android:label="VLAS"
+        android:icon="@drawable/ic_vlas_logo"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
