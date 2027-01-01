@@ -1,9 +1,18 @@
 package com.cv3x0.vlas
 
 import android.os.Bundle
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.content.Context
 import java.net.URI
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +30,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -123,7 +134,7 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
             Spacer(Modifier.height(14.dp))
             StatusLine("Interface", "READY", true)
             StatusLine("AI chat module", if (backendConfigured) "CONFIGURED" else "SETUP REQUIRED", backendConfigured)
-            StatusLine("Voice engine", "COMING NEXT", false)
+            StatusLine("Voice input / speech", "READY", true)
         }
         Spacer(Modifier.weight(1f))
         Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
@@ -179,6 +190,51 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var ttsReady by remember { mutableStateOf(false) }
+    val textToSpeech = remember(context) {
+        TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS }
+    }
+    DisposableEffect(textToSpeech) {
+        onDispose {
+            textToSpeech.stop()
+            textToSpeech.shutdown()
+        }
+    }
+    LaunchedEffect(ttsReady) {
+        if (ttsReady) textToSpeech.language = Locale.getDefault()
+    }
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spokenText = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+        if (!spokenText.isNullOrBlank()) {
+            input = listOf(input.trim(), spokenText).filter { it.isNotBlank() }.joinToString(" ")
+            error = null
+        } else if (result.resultCode == android.app.Activity.RESULT_OK) {
+            error = "No speech was recognized. Please try again."
+        }
+    }
+    val launchSpeechInput: () -> Unit = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to VLAS")
+        }
+        try {
+            speechLauncher.launch(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            error = "No speech recognition service is available on this device."
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchSpeechInput()
+        else error = "Microphone permission was denied. You can still type messages."
+    }
 
     Column(Modifier.fillMaxSize().background(Night).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -191,8 +247,14 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(messages) { message ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                     Text(message.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp))
+                    if (!message.fromUser && message.text.isNotBlank()) {
+                        IconButton(
+                            enabled = ttsReady,
+                            onClick = { textToSpeech.speak(message.text, TextToSpeech.QUEUE_FLUSH, null, "vlas-${message.hashCode()}") }
+                        ) { Icon(Icons.Default.VolumeUp, contentDescription = "Speak response", tint = if (ttsReady) Cyan else Muted) }
+                    }
                 }
             }
             if (loading) item { Text("VLAS is thinking…", color = Cyan, fontSize = 12.sp) }
@@ -207,6 +269,16 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
                 cursorBrush = Brush.verticalGradient(listOf(Cyan, Cyan)),
                 decorationBox = { inner -> Box { if (input.isEmpty()) Text("Message VLAS…", color = Muted, fontSize = 14.sp); inner() } }
             )
+            IconButton(
+                enabled = !loading,
+                onClick = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        launchSpeechInput()
+                    } else {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            ) { Icon(Icons.Default.Mic, contentDescription = "Speak message", tint = Cyan) }
             IconButton(enabled = input.isNotBlank() && !loading, onClick = {
                 val prompt = input.trim()
                 input = ""
@@ -221,7 +293,7 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
                 }
             }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Cyan) }
         }
-        Text("Your AI key stays on the backend, never in this app.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Tap the microphone to dictate or the speaker to hear a reply. Your AI key stays on the backend.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
