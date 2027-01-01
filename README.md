@@ -17,6 +17,7 @@
 - [x] Backend connection test using the `/health` endpoint with a clear status result
 - [x] Connection diagnostics panel with live network state and persisted last successful health-check time
 - [x] Local system activity log for backend checks and chat success/failure events (last 100 entries)
+- [x] Notification center with unread count, important backend/network/chat alerts, read-all and clear-all controls
 - [x] Persistent on-device chat history (last 100 messages)
 - [x] Clear conversation control
 - [x] Configurable assistant personality (Balanced, Concise, Detailed, Study mode)
