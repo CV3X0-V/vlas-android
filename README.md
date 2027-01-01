@@ -11,7 +11,8 @@
 - [x] HTTPS backend client (OkHttp)
 - [x] Node.js backend that proxies requests to Groq
 - [x] API key kept server-side in environment variables
-- [ ] Speech recognition and text-to-speech
+- [x] Speech-to-text input with runtime microphone permission
+- [x] Text-to-speech playback for assistant replies
 - [x] User-configurable backend URL / settings screen (saved on device; HTTPS-only validation)
 - [ ] Android build verification and release packaging
 
@@ -61,4 +62,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment and voice features remain.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required.
