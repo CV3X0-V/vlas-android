@@ -28,6 +28,8 @@
 - [x] Customizable dashboard widgets with locally saved visibility preferences
 - [x] Chat quick-prompt suggestions for explanations, planning, brainstorming, and summaries
 - [x] One-tap copy action for assistant responses
+- [x] Automatic chat scroll to the newest message
+- [x] Confirmation dialog before clearing saved conversation history
 - [ ] Physical-device testing and release packaging
 
 ## Architecture
@@ -77,4 +79,4 @@ backend/   Node.js Groq proxy service
 assets/    VLAS branding
 ```
 
-VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. The Command Center reads battery and network status and opens Android system settings pages; it does not silently toggle radios or change protected system settings. Chat history is stored locally on the device (up to 100 messages) and can be cleared from the chat screen.
+VLAS is under active development. The chat UI, server-side Groq proxy, and on-device backend connection settings are implemented. Backend deployment remains. Voice input and spoken-response controls are implemented; device-level testing is still required. The Command Center reads battery and network status and opens Android system settings pages; it does not silently toggle radios or change protected system settings. Chat history is stored locally on the device (up to 100 messages), automatically follows the newest message, and requires confirmation before being cleared.
