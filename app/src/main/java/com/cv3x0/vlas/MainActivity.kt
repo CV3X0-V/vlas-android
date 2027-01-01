@@ -390,8 +390,15 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
+    var networkOnline by remember { mutableStateOf(readDeviceStatus(context).network == "ONLINE") }
     val chatListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    LaunchedEffect(context) {
+        while (true) {
+            networkOnline = readDeviceStatus(context).network == "ONLINE"
+            delay(5000)
+        }
+    }
     LaunchedEffect(messages.toList()) {
         val saved = JSONArray()
         messages.takeLast(100).forEach { item ->
@@ -478,6 +485,15 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             TextButton(onClick = { showClearConfirmation = true }, enabled = !loading) { Text("CLEAR", color = Cyan) }
         }
         Spacer(Modifier.height(12.dp))
+        if (!networkOnline) {
+            Text(
+                "OFFLINE — Check your internet connection. Your chat history is saved; use RETRY after reconnecting.",
+                color = Color(0xFFFFC078),
+                fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF332719)).padding(10.dp)
+            )
+        }
         LazyColumn(state = chatListState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(messages) { message ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
@@ -589,7 +605,11 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 }
             }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Cyan) }
         }
-        Text("Tap the microphone to dictate or the speaker to hear a reply. Your AI key stays on the backend.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            if (networkOnline) "Connected to a network. Tap the microphone to dictate or the speaker to hear a reply."
+            else "No validated internet connection. Reconnect, then use RETRY if a message failed.",
+            color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp)
+        )
     }
 }
 
