@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+<title id="title">VLAS — Virtual Logic Assistant System</title>
+<desc id="desc">A futuristic blue holographic V emblem inside a circular interface, with Android and microphone symbols.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#020817"/><stop offset=".55" stop-color="#071b3a"/><stop offset="1" stop-color="#020611"/></linearGradient>
+  <linearGradient id="cyan" x2="0" y2="1"><stop stop-color="#a5f3ff"/><stop offset=".45" stop-color="#19bfff"/><stop offset="1" stop-color="#0755e8"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="520" fill="url(#bg)"/>
+<g fill="none" stroke="#087bdb" opacity=".45" stroke-width="2">
+<path d="M0 90H250l55 55h150M0 430h260l45-45h150M1200 90H950l-55 55H745M1200 430H940l-45-45H745"/>
+<path d="M0 125h205l60 60h145M0 395h205l60-60h145M1200 125H995l-60 60H795M1200 395H995l-60-60H795"/>
+</g>
+<g fill="none" stroke="#0b6dd1" opacity=".7"><circle cx="600" cy="218" r="178" stroke-width="2"/><circle cx="600" cy="218" r="158" stroke-width="5" stroke-dasharray="3 12"/><circle cx="600" cy="218" r="137" stroke-width="2"/><circle cx="600" cy="218" r="116" stroke-width="5" stroke-dasharray="44 18"/></g>
+<g filter="url(#glow)">
+<path d="M478 115L600 252l122-137h-73l-49 59-49-59z" fill="url(#cyan)" stroke="#baf7ff" stroke-width="3"/>
+<path d="M510 190l90 108 90-108h-52l-38 45-38-45z" fill="#062d69" stroke="#37d7ff" stroke-width="3"/>
+<path d="M600 24v24M600 388v24M406 218h24M770 218h24" stroke="#44dfff" stroke-width="4"/>
+</g>
+<text x="600" y="430" text-anchor="middle" fill="#eafaff" font-family="Arial,sans-serif" font-size="76" font-weight="700" letter-spacing="17" filter="url(#glow)">VLAS</text>
+<text x="600" y="470" text-anchor="middle" fill="#62cfff" font-family="Arial,sans-serif" font-size="17" letter-spacing="6">VIRTUAL LOGIC ASSISTANT SYSTEM</text>
+<g transform="translate(92 185)" fill="none" stroke="#20caff" stroke-width="5" filter="url(#glow)"><path d="M28 35h58v72H28zM18 48v43M96 48v43M42 107v22M72 107v22M38 22l-9-12M76 22l9-12"/><circle cx="45" cy="55" r="3" fill="#20caff"/><circle cx="69" cy="55" r="3" fill="#20caff"/></g>
+<g transform="translate(1020 180)" fill="none" stroke="#20caff" stroke-width="6" filter="url(#glow)"><rect x="42" y="0" width="40" height="82" rx="20"/><path d="M24 58v9a38 38 0 0 0 76 0v-9M62 105v30M40 135h44"/></g>
+</svg>
