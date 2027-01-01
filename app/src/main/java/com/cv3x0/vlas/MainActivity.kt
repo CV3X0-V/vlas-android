@@ -268,118 +268,143 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 private fun Dashboard(onOpenChat: () -> Unit, onOpenVoice: () -> Unit, onOpenSettings: () -> Unit, onOpenActivity: () -> Unit, onOpenNotifications: () -> Unit, backendConfigured: Boolean, showStatus: Boolean, showDevice: Boolean, showActions: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
+    LaunchedEffect(context) { while (true) { deviceStatus = readDeviceStatus(context); delay(15000) } }
+    val pulse = rememberInfiniteTransition(label = "core-pulse")
+    val glow by pulse.animateFloat(0.72f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "glow")
+    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var unreadCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(context) {
         while (true) {
-            deviceStatus = readDeviceStatus(context)
-            delay(15000)
+            val data = runCatching { JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]")) }.getOrDefault(JSONArray())
+            unreadCount = (0 until data.length()).count { !data.getJSONObject(it).optBoolean("read", false) }
+            delay(3000)
         }
     }
-    val pulse = rememberInfiniteTransition(label = "core-pulse")
-    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
-    Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night)))
-            .verticalScroll(rememberScrollState()).padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("VLAS", color = ArcadeCream, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                Text("VIRTUAL LOGIC ASSISTANT SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF182E4B), Color(0xFF101A2B), Color(0xFF080D18)))).verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().height(58.dp).background(Brush.verticalGradient(listOf(Color(0xFF304C6B), Color(0xFF172A45)))).border(1.dp, Color(0xFF71899D)).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painter = painterResource(R.drawable.ic_vlas_logo), contentDescription = "VLAS icon", modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(9.dp))
+                Column {
+                    Text("VLAS", color = ArcadeCream, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("CLASSIC SYSTEM CONSOLE", color = Color(0xFFA9D9E7), fontSize = 8.sp, letterSpacing = 1.4.sp)
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onOpenActivity) { Text("ACTIVITY", color = Cyan, fontSize = 10.sp) }
-                val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
-                var unreadCount by remember { mutableIntStateOf(0) }
-                LaunchedEffect(context) {
-                    while (true) {
-                        val data = runCatching { JSONArray(prefs.getString(PREF_NOTIFICATIONS, "[]")) }.getOrDefault(JSONArray())
-                        unreadCount = (0 until data.length()).count { !data.getJSONObject(it).optBoolean("read", false) }
-                        delay(3000)
-                    }
-                }
+                TextButton(onClick = onOpenActivity, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("LOG", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                 IconButton(onClick = onOpenNotifications) {
                     Box {
                         Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = if (unreadCount > 0) Cyan else Muted)
-                        if (unreadCount > 0) {
-                            Box(Modifier.align(Alignment.TopEnd).size(15.dp).clip(CircleShape).background(Color(0xFFE35D6A)), contentAlignment = Alignment.Center) {
-                                Text(if (unreadCount > 9) "9+" else unreadCount.toString(), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            }
+                        if (unreadCount > 0) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(Color(0xFFE35D6A)), contentAlignment = Alignment.Center) {
+                            Text(if (unreadCount > 9) "9+" else unreadCount.toString(), color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
             }
         }
-        Spacer(Modifier.height(28.dp))
-        Text("◆  SYSTEM INITIALIZED  ◆", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.size(170.dp).alpha(glow).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp).border(1.dp, Cyan.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(102.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))), contentAlignment = Alignment.Center) {
-                Image(painter = painterResource(id = R.drawable.ic_vlas_logo), contentDescription = "VLAS neon crown logo", modifier = Modifier.size(92.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ArcadeStat("SYSTEM", "ONLINE", Modifier.weight(1f), true)
+                ArcadeStat("BATTERY", deviceStatus.battery, Modifier.weight(1f), deviceStatus.battery != "Unavailable")
+                ArcadeStat("NETWORK", deviceStatus.network, Modifier.weight(1f), deviceStatus.network == "ONLINE")
             }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("Good day. I'm VLAS.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(7.dp))
-        Text("CLASSIC NEON INTERFACE  •  PERSONAL AI", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
-        Spacer(Modifier.height(22.dp))
-        if (showStatus) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
-            Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.height(18.dp))
+            Text("◆  VIRTUAL LOGIC ASSISTANT SYSTEM  ◆", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(12.dp))
-            StatusLine("Interface", "READY", true)
-            StatusLine("AI chat module", if (backendConfigured) "CONFIGURED" else "SETUP REQUIRED", backendConfigured)
-            StatusLine("Voice input / speech", "READY", true)
-            StatusLine("Battery", deviceStatus.battery, deviceStatus.battery != "Unavailable")
-            StatusLine("Connectivity", deviceStatus.network, deviceStatus.network == "ONLINE")
-        }
-        Spacer(Modifier.height(16.dp))
-        if (showDevice) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp)) {
-            Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(8.dp))
-            Text(deviceStatus.device, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text("ANDROID API ${Build.VERSION.SDK_INT}", color = Muted, fontSize = 10.sp)
-        }
-        Spacer(Modifier.height(16.dp))
-        if (showActions) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)) {
-            Text("QUICK ACTIONS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionButton("WI-FI", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_WIFI_SETTINGS) }
-                QuickActionButton("BLUETOOTH", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
+            Box(Modifier.size(190.dp).alpha(glow).background(Color(0xFF080817), RoundedCornerShape(4.dp)).border(2.dp, Color(0xFF8298A7), RoundedCornerShape(4.dp)).padding(7.dp).border(1.dp, Color(0xFF9B55FF), RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
+                Image(painter = painterResource(R.drawable.ic_vlas_logo), contentDescription = "VLAS neon crown emblem", modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.height(13.dp))
+            Text("YOUR SYSTEM IS READY", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            Text("NEON COMMAND INTERFACE  •  ANDROID EDITION", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(18.dp))
+            if (!backendConfigured) {
+                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF304C6B), Color(0xFF182940)))).border(2.dp, Color(0xFFFFB86B), RoundedCornerShape(4.dp)).padding(13.dp)) {
+                    Text("AI CONNECTION NOT SET", color = Color(0xFFFFC078), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Connect your hosted VLAS backend to activate Groq-powered chat.", color = Color.White, fontSize = 11.sp)
+                    Spacer(Modifier.height(9.dp))
+                    Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2878B9))) {
+                        Text("SET UP AI CONNECTION", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            if (showStatus) ArcadePanel("SYSTEM STATUS") {
+                StatusLine("Interface", "READY", true)
+                StatusLine("AI chat module", if (backendConfigured) "URL CONFIGURED" else "SETUP REQUIRED", backendConfigured)
+                StatusLine("Voice input / speech", "READY", true)
+                StatusLine("Connectivity", deviceStatus.network, deviceStatus.network == "ONLINE")
+            }
+            if (showDevice) {
+                Spacer(Modifier.height(12.dp))
+                ArcadePanel("DEVICE INFORMATION") {
+                    Text(deviceStatus.device, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("ANDROID API LEVEL ${Build.VERSION.SDK_INT}", color = Muted, fontSize = 9.sp)
+                }
+            }
+            if (showActions) {
+                Spacer(Modifier.height(12.dp))
+                ArcadePanel("QUICK ACCESS") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        QuickActionButton("WI-FI", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_WIFI_SETTINGS) }
+                        QuickActionButton("BLUETOOTH", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        QuickActionButton("BATTERY", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }
+                        QuickActionButton("SETTINGS", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_SETTINGS) }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        QuickActionButton("CAMERA", Modifier.weight(1f)) { openAppIntent(context, "android.media.action.IMAGE_CAPTURE") }
+                        QuickActionButton("CALENDAR", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.MAIN", "android.intent.category.APP_CALENDAR") }
+                        QuickActionButton("CLOCK", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.SHOW_ALARMS") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2878B9))) {
+                Icon(Icons.Default.GraphicEq, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("OPEN VLAS CHAT", fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionButton("BATTERY", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }
-                QuickActionButton("ANDROID SETTINGS", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_SETTINGS) }
+            OutlinedButton(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
+                Icon(Icons.Default.Mic, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("VOICE COMMAND CENTER", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionButton("CAMERA", Modifier.weight(1f)) { openAppIntent(context, "android.media.action.IMAGE_CAPTURE") }
-                QuickActionButton("CALENDAR", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.MAIN", "android.intent.category.APP_CALENDAR") }
-                QuickActionButton("CLOCK", Modifier.weight(1f)) { openAppIntent(context, "android.intent.action.SHOW_ALARMS") }
-            }
+            Spacer(Modifier.height(15.dp))
+            Text("VLAS ANDROID  •  CLASSIC ARCADE INTERFACE", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
         }
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = ArcadeBlue)) {
-            Text("OPEN VLAS CHAT", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(6.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
-            Icon(Icons.Default.Mic, contentDescription = null)
-            Spacer(Modifier.width(9.dp))
-            Text("VOICE COMMAND CENTER", fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        }
-        Spacer(Modifier.height(14.dp))
-        Text("VLAS ANDROID  •  BUILD 0.3.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun ArcadeStat(label: String, value: String, modifier: Modifier, ready: Boolean) {
+    Column(modifier.background(Brush.verticalGradient(listOf(Color(0xFF213752), Color(0xFF101D30)))).border(1.dp, Color(0xFF67829A), RoundedCornerShape(3.dp)).padding(vertical = 7.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = Color(0xFFA8C7D7), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+        Text(value, color = if (ready) Cyan else Color(0xFFFFB86B), fontSize = 11.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+private fun ArcadePanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF304C6B), Color(0xFF182940)))).border(2.dp, Color(0xFF8298A7), RoundedCornerShape(4.dp)).padding(12.dp)) {
+        Text(title, color = ArcadeCream, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 
 @Composable
 private fun QuickActionButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 46.dp), shape = RoundedCornerShape(12.dp),
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 46.dp), shape = RoundedCornerShape(4.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .4.sp)
     }
 }
 
