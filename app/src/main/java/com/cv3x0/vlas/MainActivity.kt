@@ -53,6 +53,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,10 +71,13 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
-private val Night = Color(0xFF050B16)
-private val Panel = Color(0xFF0C1728)
-private val Cyan = Color(0xFF39D9FF)
-private val Muted = Color(0xFF8DA6BC)
+private val Night = Color(0xFF101A2B)
+private val Panel = Color(0xFF17243A)
+private val Cyan = Color(0xFF58D5E8)
+private val Muted = Color(0xFFA9C1CE)
+private val ArcadeBlue = Color(0xFF2878B9)
+private val ArcadeCream = Color(0xFFF3EDDA)
+private val ArcadeOrange = Color(0xFFFF9B42)
 
 // Set this to the HTTPS URL of your deployed VLAS backend + /chat.
 // Never put your Groq API key in this Android project.
@@ -196,7 +200,7 @@ private fun NotificationCenterScreen(onBack: () -> Unit) {
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(notifications) { item ->
                 val unread = !item.optBoolean("read", false)
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Panel)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Panel)
                     .border(1.dp, if (unread) Cyan.copy(alpha = .35f) else Color(0xFF1B3854), RoundedCornerShape(13.dp)).padding(13.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(item.optString("title"), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -235,7 +239,7 @@ private fun ActivityLogScreen(onBack: () -> Unit) {
         if (entries.isEmpty()) Text("No activity recorded yet.", color = Muted, fontSize = 13.sp)
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(entries) { entry ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Panel).padding(12.dp)) {
                     Text(entry.second, color = Color.White, fontSize = 13.sp)
                     Text(SimpleDateFormat("MMM d, yyyy HH:mm:ss", Locale.getDefault()).format(Date(entry.first)), color = Muted, fontSize = 10.sp)
                 }
@@ -278,7 +282,7 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenVoice: () -> Unit, onOpenSet
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("VLAS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Text("VLAS", color = ArcadeCream, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Text("VIRTUAL LOGIC ASSISTANT SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -306,19 +310,19 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenVoice: () -> Unit, onOpenSet
             }
         }
         Spacer(Modifier.height(28.dp))
-        Text("SYSTEM INITIALIZED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Text("◆  SYSTEM INITIALIZED  ◆", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Spacer(Modifier.height(18.dp))
         Box(Modifier.size(170.dp).alpha(glow).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp).border(1.dp, Cyan.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
             Box(Modifier.size(102.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.GraphicEq, contentDescription = "VLAS core", tint = Color.White, modifier = Modifier.size(44.dp))
+                Image(painter = painterResource(id = R.drawable.ic_vlas_logo), contentDescription = "VLAS neon crown logo", modifier = Modifier.size(92.dp))
             }
         }
         Spacer(Modifier.height(18.dp))
         Text("Good day. I'm VLAS.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(7.dp))
-        Text("Your personal AI interface.", color = Muted, fontSize = 12.sp)
+        Text("CLASSIC NEON INTERFACE  •  PERSONAL AI", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(22.dp))
-        if (showStatus) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
+        if (showStatus) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
             Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
             StatusLine("Interface", "READY", true)
@@ -355,11 +359,11 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenVoice: () -> Unit, onOpenSet
             }
         }
         Spacer(Modifier.height(18.dp))
-        Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
+        Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = ArcadeBlue)) {
             Text("OPEN VLAS CHAT", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+        OutlinedButton(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(6.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
             Icon(Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(9.dp))
@@ -425,7 +429,19 @@ private fun SettingsScreen(
             Text("VLAS SETTINGS", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         }
         Text("Backend connection", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Text("Enter your deployed backend HTTPS address ending in /chat. Keep your Groq key on the backend.", color = Muted, fontSize = 12.sp)
+        Text("Connect your hosted VLAS server. The Groq key belongs on the server only — never inside this app.", color = Muted, fontSize = 12.sp)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF304C6B), Color(0xFF182940))))
+            .border(1.dp, Color(0xFF8298A7), RoundedCornerShape(6.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("API SETUP GUIDE", color = ArcadeCream, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("1. Deploy the backend/ folder to a Node.js host.", color = Color.White, fontSize = 11.sp)
+            Text("2. Add GROQ_API_KEY in the host's Environment Variables / Secrets.", color = Color.White, fontSize = 11.sp)
+            Text("3. Start the backend and copy its HTTPS address.", color = Color.White, fontSize = 11.sp)
+            Text("4. Paste the address below with /chat at the end, then tap TEST BACKEND CONNECTION.", color = Color.White, fontSize = 11.sp)
+            Text("Example: https://your-server.example/chat", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Do not paste your Groq key into this URL or the Android app.", color = ArcadeOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
         Text("Assistant personality", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { personalityMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -439,7 +455,7 @@ private fun SettingsScreen(
         }
         Text("Balanced is the default. Study mode explains concepts step by step.", color = Muted, fontSize = 11.sp)
         Text("Dashboard widgets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Panel).padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = statusWidget, onCheckedChange = { statusWidget = it }, colors = CheckboxDefaults.colors(checkedColor = Cyan))
                 Text("System status panel", color = Color.White, fontSize = 13.sp)
