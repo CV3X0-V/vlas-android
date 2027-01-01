@@ -191,7 +191,11 @@ private fun sendToBackend(history: List<ChatMessage>): Result<String> = runCatch
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
-    val conversation = JSONArray()\n    history.takeLast(20).forEach { item ->\n        conversation.put(JSONObject().put("role", if (item.fromUser) "user" else "assistant").put("content", item.text))\n    }\n    val json = JSONObject().put("messages", conversation).toString()
+    val conversation = JSONArray()
+    history.takeLast(20).forEach { item ->
+        conversation.put(JSONObject().put("role", if (item.fromUser) "user" else "assistant").put("content", item.text))
+    }
+    val json = JSONObject().put("messages", conversation).toString()
     val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
     val request = Request.Builder().url(BACKEND_CHAT_URL).post(body).build()
     client.newCall(request).execute().use { response ->
