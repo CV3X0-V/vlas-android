@@ -8,6 +8,13 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.provider.Settings
+import android.os.Build
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import java.net.URI
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -105,12 +112,36 @@ private fun VlasApp() {
     }
 }
 
+private data class DeviceStatus(val battery: String, val network: String, val device: String)
+
+private fun readDeviceStatus(context: Context): DeviceStatus {
+    val batteryIntent = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val level = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+    val battery = if (level >= 0 && scale > 0) "${(level * 100) / scale}%" else "Unavailable"
+    val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+    val network = if (capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "ONLINE" else "OFFLINE"
+    val device = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}".trim()
+    return DeviceStatus(battery, network, device)
+}
+
 @Composable
 private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backendConfigured: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var deviceStatus by remember { mutableStateOf(readDeviceStatus(context)) }
+    LaunchedEffect(context) {
+        while (true) {
+            deviceStatus = readDeviceStatus(context)
+            delay(15000)
+        }
+    }
     val pulse = rememberInfiniteTransition(label = "core-pulse")
     val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night))).padding(22.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B31), Night)))
+            .verticalScroll(rememberScrollState()).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -120,33 +151,68 @@ private fun Dashboard(onOpenChat: () -> Unit, onOpenSettings: () -> Unit, backen
             }
             IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Muted) }
         }
-        Spacer(Modifier.height(38.dp))
+        Spacer(Modifier.height(28.dp))
         Text("SYSTEM INITIALIZED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Spacer(Modifier.height(18.dp))
-        Box(Modifier.size(190.dp).alpha(glow).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp).border(1.dp, Cyan.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.GraphicEq, contentDescription = "VLAS core", tint = Color.White, modifier = Modifier.size(48.dp))
+        Box(Modifier.size(170.dp).alpha(glow).border(1.dp, Cyan.copy(alpha = .55f), CircleShape).padding(12.dp).border(1.dp, Cyan.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(102.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1D9FC8), Color(0xFF102A48), Night))), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.GraphicEq, contentDescription = "VLAS core", tint = Color.White, modifier = Modifier.size(44.dp))
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         Text("Good day. I'm VLAS.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(7.dp))
         Text("Your personal AI interface.", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(22.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Color(0xFF1B3854), RoundedCornerShape(18.dp)).padding(18.dp)) {
             Text("SYSTEM STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             StatusLine("Interface", "READY", true)
             StatusLine("AI chat module", if (backendConfigured) "CONFIGURED" else "SETUP REQUIRED", backendConfigured)
             StatusLine("Voice input / speech", "READY", true)
+            StatusLine("Battery", deviceStatus.battery, deviceStatus.battery != "Unavailable")
+            StatusLine("Connectivity", deviceStatus.network, deviceStatus.network == "ONLINE")
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp)) {
+            Text("DEVICE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(deviceStatus.device, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("ANDROID API ${Build.VERSION.SDK_INT}", color = Muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)) {
+            Text("QUICK ACTIONS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionButton("WI-FI", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_WIFI_SETTINGS) }
+                QuickActionButton("BLUETOOTH", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionButton("BATTERY", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_BATTERY_SAVER_SETTINGS) }
+                QuickActionButton("ANDROID SETTINGS", Modifier.weight(1f)) { openSystemSettings(context, Settings.ACTION_SETTINGS) }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087EA4))) {
             Text("OPEN VLAS CHAT", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         Spacer(Modifier.height(14.dp))
-        Text("VLAS ANDROID  •  BUILD 0.2.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        Text("VLAS ANDROID  •  BUILD 0.3.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
     }
+}
+
+@Composable
+private fun QuickActionButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 46.dp), shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun openSystemSettings(context: Context, action: String) {
+    runCatching { context.startActivity(Intent(action)) }
 }
 
 @Composable
