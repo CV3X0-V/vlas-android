@@ -339,6 +339,8 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
+    val chatListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(messages.toList()) {
         val saved = JSONArray()
@@ -346,6 +348,9 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             saved.put(JSONObject().put("text", item.text).put("fromUser", item.fromUser))
         }
         preferences.edit().putString(PREF_CHAT_HISTORY, saved.toString()).apply()
+    }
+    LaunchedEffect(messages.size, loading) {
+        if (messages.isNotEmpty()) chatListState.animateScrollToItem(messages.lastIndex)
     }
     var ttsReady by remember { mutableStateOf(false) }
     val textToSpeech = remember(context) {
@@ -399,14 +404,10 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                 Text("VLAS CHAT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("ON-DEVICE CHAT HISTORY", color = Muted, fontSize = 9.sp)
             }
-            TextButton(onClick = {
-                messages.clear()
-                messages.add(ChatMessage("Conversation cleared. What would you like to work on?", false))
-                error = null
-            }, enabled = !loading) { Text("CLEAR", color = Cyan) }
+            TextButton(onClick = { showClearConfirmation = true }, enabled = !loading) { Text("CLEAR", color = Cyan) }
         }
         Spacer(Modifier.height(12.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = chatListState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(messages) { message ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                     Text(message.text, color = Color.White, fontSize = 14.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (message.fromUser) Color(0xFF075B7A) else Panel).padding(14.dp))
@@ -441,6 +442,22 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             }
         }
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+        if (showClearConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showClearConfirmation = false },
+                title = { Text("Clear conversation?") },
+                text = { Text("This removes the saved chat history from this device. This cannot be undone.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        messages.clear()
+                        messages.add(ChatMessage("Conversation cleared. What would you like to work on?", false))
+                        error = null
+                        showClearConfirmation = false
+                    }) { Text("CLEAR", color = Color(0xFFFF8A80)) }
+                },
+                dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text("CANCEL") } }
+            )
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value = input,
