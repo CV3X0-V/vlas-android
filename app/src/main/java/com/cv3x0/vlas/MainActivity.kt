@@ -65,6 +65,7 @@ private val Muted = Color(0xFF8DA6BC)
 // Never put your Groq API key in this Android project.
 private const val PREFS_NAME = "vlas_settings"
 private const val PREF_BACKEND_URL = "backend_chat_url"
+private const val PREF_CHAT_HISTORY = "chat_history_v1"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -185,12 +186,32 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 @Composable
 private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
-    val messages = remember { mutableStateListOf(ChatMessage("VLAS systems initialized. Open Settings to configure the backend connection.", false)) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    val messages = remember {
+        val restored = runCatching {
+            val saved = JSONArray(preferences.getString(PREF_CHAT_HISTORY, "[]"))
+            List(saved.length()) { index ->
+                val item = saved.getJSONObject(index)
+                ChatMessage(item.getString("text"), item.getBoolean("fromUser"))
+            }
+        }.getOrDefault(emptyList())
+        mutableStateListOf<ChatMessage>().apply {
+            if (restored.isEmpty()) add(ChatMessage("VLAS systems initialized. Your conversation will be saved on this device.", false))
+            else addAll(restored.takeLast(100))
+        }
+    }
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(messages.size) {
+        val saved = JSONArray()
+        messages.takeLast(100).forEach { item ->
+            saved.put(JSONObject().put("text", item.text).put("fromUser", item.fromUser))
+        }
+        preferences.edit().putString(PREF_CHAT_HISTORY, saved.toString()).apply()
+    }
     var ttsReady by remember { mutableStateOf(false) }
     val textToSpeech = remember(context) {
         TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS }
@@ -241,8 +262,13 @@ private fun ChatScreen(backendUrl: String, onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Cyan) }
             Column {
                 Text("VLAS CHAT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("SECURE BACKEND CONNECTION", color = Muted, fontSize = 9.sp)
+                Text("ON-DEVICE CHAT HISTORY", color = Muted, fontSize = 9.sp)
             }
+            TextButton(onClick = {
+                messages.clear()
+                messages.add(ChatMessage("Conversation cleared. What would you like to work on?", false))
+                error = null
+            }, enabled = !loading) { Text("CLEAR", color = Cyan) }
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
