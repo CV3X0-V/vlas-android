@@ -410,8 +410,15 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
             }
             IconButton(
                 onClick = {
-                    val transcript = messages.joinToString("\n\n") { message ->
-                        (if (message.fromUser) "You" else "VLAS") + " (" + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp)) + "): " + message.text
+                    val transcript = buildString {
+                        appendLine("VLAS — Conversation transcript")
+                        appendLine("Exported: " + SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date()))
+                        appendLine("=".repeat(36))
+                        append(messages.joinToString("\n\n") { message ->
+                            (if (message.fromUser) "You" else "VLAS") + " (" +
+                                SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(message.timestamp)) +
+                                "): " + message.text
+                        })
                     }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -434,7 +441,7 @@ private fun ChatScreen(backendUrl: String, personality: String, onBack: () -> Un
                     ) {
                         Text(message.text, color = Color.White, fontSize = 14.sp)
                         Text(
-                            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp)),
+                            SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(message.timestamp)),
                             color = Muted,
                             fontSize = 9.sp,
                             modifier = Modifier.align(Alignment.End).padding(top = 5.dp)
